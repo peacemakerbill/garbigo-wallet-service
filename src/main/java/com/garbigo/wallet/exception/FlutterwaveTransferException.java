@@ -8,8 +8,8 @@ package com.garbigo.wallet.exception;
  * not this exception). Mirrors the role PaypalCaptureException plays for
  * PayPal captures.
  */
-@SuppressWarnings("serial")
 public class FlutterwaveTransferException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
 
     private final String reference;
     private final String errorCode;

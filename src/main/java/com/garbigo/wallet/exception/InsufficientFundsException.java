@@ -1,7 +1,8 @@
 package com.garbigo.wallet.exception;
 
-@SuppressWarnings("serial")
 public class InsufficientFundsException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public InsufficientFundsException(String message) {
         super(message);
     }

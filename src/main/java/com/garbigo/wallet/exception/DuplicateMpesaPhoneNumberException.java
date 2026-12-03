@@ -8,8 +8,9 @@ package com.garbigo.wallet.exception;
  * MpesaC2BService.validateAccount/processConfirmation) — a shared number
  * would misdirect deposits between two accounts.
  */
-@SuppressWarnings("serial")
 public class DuplicateMpesaPhoneNumberException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public DuplicateMpesaPhoneNumberException(String message) {
         super(message);
     }

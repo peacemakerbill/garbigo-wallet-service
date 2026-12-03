@@ -5,8 +5,9 @@ package com.garbigo.wallet.exception;
  * frozen — prevents a silent no-op from being reported back as a fresh
  * success.
  */
-@SuppressWarnings("serial")
 public class WalletNotFrozenException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public WalletNotFrozenException(String message) {
         super(message);
     }

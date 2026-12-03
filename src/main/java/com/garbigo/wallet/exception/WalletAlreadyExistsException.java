@@ -5,8 +5,9 @@ package com.garbigo.wallet.exception;
  * userId that already has one. Callers should GET /wallet instead of
  * re-POSTing /wallet/create.
  */
-@SuppressWarnings("serial")
 public class WalletAlreadyExistsException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     public WalletAlreadyExistsException(String message) {
         super(message);
     }

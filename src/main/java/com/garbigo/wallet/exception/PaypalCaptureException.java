@@ -6,8 +6,8 @@ package com.garbigo.wallet.exception;
  * signal — e.g. a race between the webhook and the frontend confirm call)
  * from a genuine failure, so callers can handle each case correctly.
  */
-@SuppressWarnings("serial")
 public class PaypalCaptureException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
 
     private final String orderId;
     private final String issue;
