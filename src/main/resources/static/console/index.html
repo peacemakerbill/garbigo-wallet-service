@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garbigo Wallet Service Console</title>
+<style>
+:root{
+  --c1:#0FA47F;--c2:#2BC4D9;--c3:#F2B84B;--bg1:#E6FBF3;--bg2:#D2F3EA;--text:#0B3B33;
+  --muted:rgba(11,59,51,.62);--card:rgba(255,255,255,.72);--card2:rgba(255,255,255,.5);
+  --line:rgba(11,59,51,.14);--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--r:18px;--on:#fff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--sans);color:var(--text);background:linear-gradient(160deg,var(--bg1),var(--bg2));
+  background-attachment:fixed;overflow:hidden;transition:background .6s}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.app{position:relative;z-index:1;display:grid;grid-template-columns:260px 1fr;height:100vh}
+.side{margin:14px 0 14px 14px;padding:18px 12px;border-radius:var(--r);background:var(--card);
+  border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  display:flex;flex-direction:column;gap:6px;overflow:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 14px}
+.brand b{font-size:19px;font-weight:900;letter-spacing:.2px;display:block}
+.brand small{color:var(--muted);font-size:12px}
+.nav button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:12px;align-items:center;cursor:pointer;
+  padding:11px 12px;border-radius:calc(var(--r) - 6px);color:var(--muted);font-weight:600;font-size:14px;transition:.2s}
+.nav button:hover{background:var(--card2);color:var(--text)}
+.nav button.on{background:color-mix(in srgb,var(--c1) 17%,transparent);color:var(--text);font-weight:800}
+.nav svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on svg{stroke:var(--c1)}
+.side .foot{margin-top:auto;font-size:11.5px;color:var(--muted);padding:10px 8px 0;line-height:1.5}
+main{display:flex;flex-direction:column;min-width:0;height:100vh;padding:14px 14px 14px 18px;gap:12px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{margin:0;font-size:24px;font-weight:900;flex:1;min-width:160px}
+.chip{display:inline-flex;gap:8px;align-items:center;padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:700;
+  background:var(--card);border:1px solid var(--line);backdrop-filter:blur(10px)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 0 currentColor;animation:pulse 2s infinite}
+.dot.up{background:var(--ok);color:var(--ok)}.dot.down{background:var(--bad);color:var(--bad)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+select,input,textarea,button.btn{font:inherit;color:var(--text)}
+select,input,textarea{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none;width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--c1);box-shadow:0 0 0 3px color-mix(in srgb,var(--c1) 25%,transparent)}
+textarea{font-family:var(--mono);font-size:12.5px;min-height:150px;resize:vertical}
+label{font-size:12px;font-weight:700;color:var(--muted);display:block;margin:0 0 5px}
+button.btn{cursor:pointer;border:1px solid transparent;border-radius:12px;padding:10px 16px;font-weight:800;
+  background:linear-gradient(135deg,var(--c1),var(--c2));color:var(--on);transition:transform .15s,filter .2s}
+button.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+button.btn:disabled{opacity:.55;cursor:wait;transform:none}
+button.btn.ghost{background:var(--card2);color:var(--text);border-color:var(--line)}
+button.btn.sm{padding:6px 11px;font-size:12px;border-radius:10px}
+#view{flex:1;overflow:auto;padding:2px 4px 8px 2px;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 40px color-mix(in srgb,var(--c1) 12%,transparent)}
+.card h3{margin:0 0 12px;font-size:16px;font-weight:800}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.stat{display:flex;flex-direction:column;gap:4px}
+.stat b{font-size:28px;font-weight:900;line-height:1}
+.stat span{color:var(--muted);font-size:12.5px}
+.hero{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.hero h2{margin:0 0 6px;font-size:30px;font-weight:900}
+.hero p{margin:0;color:var(--muted);max-width:560px;line-height:1.5}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.3px}
+.m-GET{background:#16a34a22;color:#15803d}.m-POST{background:#2563eb22;color:#1d4ed8}
+.m-PUT{background:#d9770622;color:#b45309}.m-DELETE{background:#dc262622;color:#b91c1c}.m-PATCH{background:#7c3aed22;color:#6d28d9}
+[data-dark="1"] .m-GET{color:#4ade80}[data-dark="1"] .m-POST{color:#60a5fa}[data-dark="1"] .m-PUT{color:#fbbf24}
+[data-dark="1"] .m-DELETE{color:#f87171}[data-dark="1"] .m-PATCH{color:#c4b5fd}
+.pill{background:color-mix(in srgb,var(--c3) 25%,transparent)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.row>*{flex:1;min-width:140px}.row>.fix{flex:0 0 auto;min-width:0}
+.cat-group{margin-bottom:14px}.cat-group h4{margin:6px 2px 8px;font-size:13px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.ep{display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+.ep:hover{background:var(--card2);border-color:var(--line)}
+.ep code{font-family:var(--mono);font-size:12.5px;word-break:break-all}.ep .nm{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}
+pre.json{margin:0;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:46vh;overflow:auto;line-height:1.5}
+.jk{color:var(--c1)}.js{color:#0f766e}.jn{color:#b45309}.jb{color:#7c3aed}.jz{color:var(--muted)}
+[data-dark="1"] .js{color:#5eead4}[data-dark="1"] .jn{color:#fbbf24}[data-dark="1"] .jb{color:#c4b5fd}
+table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th{color:var(--muted);font-weight:700;position:sticky;top:0;background:var(--card)}
+.kv{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:6px 14px;font-size:13px}.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.scroll{overflow:auto;max-height:44vh}
+.term{background:rgba(6,10,14,.86);color:#d6f5e8;border:1px solid var(--line);border-radius:var(--r);font-family:var(--mono);font-size:12px;
+  display:flex;flex-direction:column;height:178px;min-height:34px;overflow:hidden;backdrop-filter:blur(14px)}
+.term.min{height:34px}
+.term header{display:flex;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid rgba(255,255,255,.08);color:#9bd9c0;cursor:pointer;user-select:none}
+.term header i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.term .log{flex:1;overflow:auto;padding:8px 12px;line-height:1.55;white-space:pre-wrap}
+.term .ok{color:#4ade80}.term .er{color:#f87171}.term .wr{color:#fbbf24}.term .dim{color:#7aa596}.term .mt{color:#7dd3fc}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.theme{cursor:pointer;border-radius:16px;padding:14px;border:2px solid transparent;position:relative;overflow:hidden;transition:.2s}
+.theme:hover{transform:translateY(-3px)}.theme.on{border-color:var(--c1)}
+.theme b{display:block;font-size:14px}.theme small{display:block;opacity:.75;margin:2px 0 10px;font-size:11.5px}
+.sw{display:flex;gap:6px}.sw i{width:22px;height:22px;border-radius:50%;display:block;border:2px solid rgba(255,255,255,.7)}
+.toast{position:fixed;right:18px;bottom:210px;z-index:5;padding:11px 16px;border-radius:12px;background:var(--text);color:var(--bg1);
+  font-weight:700;font-size:13px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+.toast.show{opacity:.96;transform:none}
+.steps{margin:0;padding-left:20px;line-height:1.9;color:var(--muted)}.steps b{color:var(--text)}
+.hint{color:var(--muted);font-size:12.5px;line-height:1.5;margin:6px 0 0}
+.spark{width:100%;height:46px}
+.nav-toggle{display:none}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;z-index:6;left:0;top:0;bottom:0;margin:0;width:78vw;max-width:300px;transform:translateX(-105%);transition:.28s;border-radius:0 var(--r) var(--r) 0}
+  .side.open{transform:none}.nav-toggle{display:inline-flex}
+  main{padding:10px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand"><span id="logo"></span><div><b>Garbigo</b><small id="svc"></small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot" id="foot"></div>
+  </aside>
+  <main>
+    <div class="top">
+      <button class="btn ghost sm nav-toggle" id="burger" aria-label="Menu">Menu</button>
+      <h1 id="title"></h1>
+      <span class="chip"><span class="dot" id="hdot"></span><span id="htxt">checking</span></span>
+      <span class="chip" id="tokchip">signed out</span>
+      <select id="themeSel" style="width:auto" aria-label="Theme"></select>
+    </div>
+    <div id="view"></div>
+    <section class="term" id="term">
+      <header id="termHead"><i style="background:#f87171"></i><i style="background:#fbbf24"></i><i style="background:#4ade80"></i>
+        <span style="margin-left:6px">console</span><span style="margin-left:auto" id="termCount">0 calls</span></header>
+      <div class="log" id="log"></div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const CONFIG = {"name":"Wallet Service","port":8084,"tagline":"Balances, M-Pesa, card, PayPal, mobile money and crypto deposits, payouts, transfers, reconciliation and finance reports.","health":{"path":"/system/health"},"authMode":"jwt","signinPath":"/auth/signin","tokenField":"token","authUrl":"http://localhost:8080","quickstart":["Open <b>Sign in</b>. Tokens come from the auth service, which the wallet asks to verify them.","Open <b>Live panels</b> to see your wallet, deposits and transfers.","Try a deposit from the <b>Explorer</b> with <code>POST /wallet/deposit</code>.","Card payments open the hosted page at <code>/pay/stripe.html</code>."],"panels":[{"title":"My wallet","path":"/wallet","render":"kv"},{"title":"Deposit history","path":"/deposits/history","render":"table"},{"title":"Transfers","path":"/wallet/transfer/history","render":"table"},{"title":"All transactions","path":"/transactions/history","render":"table"},{"title":"Finance summary (staff)","path":"/admin/finance/reports/summary","render":"kv"},{"title":"Gateway balances saved (staff)","path":"/admin/gateway-balances/saved","render":"table"},{"title":"Waiting for a decision (staff)","path":"/admin/reconciliation/pending","render":"table"},{"title":"Exchange rates (staff)","path":"/admin/exchange-rates","render":"table"}],"id":"wallet","catalog":[{"group":"Admin exchange rate","method":"POST","path":"/admin/exchange-rates/fetch","name":"Fetch from frankfurter","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"base","required":true,"default":""}]},{"group":"Admin exchange rate","method":"GET","path":"/admin/exchange-rates","name":"Get all rates","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin finance","method":"GET","path":"/admin/finance/reports/daily","name":"Get daily report","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"date","required":true,"default":""}]},{"group":"Admin finance","method":"GET","path":"/admin/finance/reports/balance-overview","name":"Get balance overview","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"topN","required":false,"default":"10"}]},{"group":"Admin finance","method":"GET","path":"/admin/finance/reports/summary","name":"Get system summary","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin finance","method":"GET","path":"/admin/finance/deposits","name":"Get all deposits","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"userId","required":false,"default":""},{"name":"status","required":false,"default":""},{"name":"provider","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Admin finance","method":"GET","path":"/admin/finance/disbursements","name":"Get all disbursements","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"userId","required":false,"default":""},{"name":"status","required":false,"default":""},{"name":"provider","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Admin finance","method":"GET","path":"/admin/finance/transfers","name":"Get all transfers","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin finance","method":"GET","path":"/admin/finance/payments","name":"Get all payments","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin finance","method":"GET","path":"/admin/finance/ledger","name":"Get ledger","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"userId","required":false,"default":""},{"name":"type","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Admin reconciliation","method":"GET","path":"/admin/reconciliation/pending","name":"Get all pending","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin reconciliation","method":"GET","path":"/admin/reconciliation/mpesa-operations","name":"Get all operations","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"type","required":false,"default":""},{"name":"status","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/deposits/{depositId}/approve","name":"Approve deposit","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/deposits/{depositId}/reject","name":"Reject deposit","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"reason","required":true,"default":""}]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/disbursements/{disbursementId}/approve","name":"Approve disbursement","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/disbursements/{disbursementId}/reject","name":"Reject disbursement","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"reason","required":true,"default":""}]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/mpesa-operations/{operationId}/approve-reversal","name":"Approve reversal","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/mpesa-operations/{operationId}/reject-reversal","name":"Reject reversal","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"reason","required":true,"default":""}]},{"group":"Admin reconciliation","method":"POST","path":"/admin/reconciliation/mpesa-operations/{operationId}/close","name":"Close operation","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"note","required":false,"default":""}]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/wallets","name":"Get all wallets","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/wallets/search","name":"Search wallets","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"query","required":true,"default":""}]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/wallets/{userId}","name":"Get wallet by user id","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"PUT","path":"/admin/wallet/wallets/{userId}/freeze","name":"Freeze wallet","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"PUT","path":"/admin/wallet/wallets/{userId}/unfreeze","name":"Unfreeze wallet","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/wallets/{userId}/credit","name":"Credit wallet","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"amount":10.0,"reason":"string","reference":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/wallets/{userId}/debit","name":"Debit wallet","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"amount":10.0,"reason":"string","reference":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/adjustments","name":"Get manual adjustments","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"userId","required":false,"default":""}]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/transactions","name":"Get all transactions","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"userId","required":false,"default":""},{"name":"type","required":false,"default":""},{"name":"status","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/transactions/{transactionId}","name":"Get transaction by id","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/disbursements/pending","name":"Get pending disbursements","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/b2b/pay","name":"Pay b2 b","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"amount":10.0,"receiverShortcode":"string","commandId":"string","accountReference":"string","remarks":"string","reference":"string","verifyRecipient":false,"receiverIdentifierTypeForVerification":"string","currency":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/b2b/query-org-info","name":"Query org info","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"identifierType":"string","identifier":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/mpesa/b2pochi/pay","name":"Pay b2 pochi","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"amount":10.0,"phoneNumber":"string","remarks":"string","occasion":"string","reference":"string","currency":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/mpesa/balance/query","name":"Query account balance","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/mpesa/transaction-status/query","name":"Query transaction status","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"transactionId":"string","originalConversationId":"string","remarks":"string","occasion":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/mpesa/reversal","name":"Reverse transaction","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":{"transactionId":"string","amount":10.0,"remarks":"string","reference":"string"},"multipart":false,"query":[]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/mpesa/operations/{conversationId}","name":"Get mpesa operation","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/mpesa/pull/register","name":"Register pull transactions","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"POST","path":"/admin/wallet/mpesa/pull/query","name":"Query pull transactions","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/reports/summary","name":"Get system summary","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/reports/daily","name":"Get daily report","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[{"name":"date","required":true,"default":""}]},{"group":"Admin wallet","method":"GET","path":"/admin/wallet/reports/balance-overview","name":"Get total balance overview","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Deposit","method":"GET","path":"/deposits/history","name":"Get history","roles":[],"public":false,"body":null,"multipart":false,"query":[{"name":"status","required":false,"default":""},{"name":"provider","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Disbursement","method":"POST","path":"/disbursements","name":"Disburse","roles":[],"public":false,"body":{"amount":10.0,"destination":"string","provider":"string","currency":"string","reference":"string","remarks":"string","flutterwaveAccountBank":"string","flutterwaveAccountNumber":"string","flutterwaveTransferType":"string","flutterwaveBeneficiaryName":"string","nowPaymentsCurrency":"string","nowPaymentsPriceCurrency":"string"},"multipart":false,"query":[]},{"group":"Disbursement","method":"POST","path":"/disbursements/b2pochi","name":"Disburse to pochi","roles":[],"public":false,"body":{"amount":10.0,"phoneNumber":"string","remarks":"string","occasion":"string","reference":"string","currency":"string"},"multipart":false,"query":[]},{"group":"Disbursement","method":"POST","path":"/disbursements/nowpayments/{disbursementId}/verify","name":"Verify now payments disbursement","roles":[],"public":false,"body":{"verificationCode":"string"},"multipart":false,"query":[]},{"group":"Disbursement","method":"GET","path":"/disbursements/history","name":"Get history","roles":[],"public":false,"body":null,"multipart":false,"query":[{"name":"status","required":false,"default":""},{"name":"provider","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Internal","method":"GET","path":"/internal/accounts","name":"Accounts","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Internal","method":"POST","path":"/internal/transfer","name":"Transfer","roles":[],"public":false,"body":{"senderUserId":"string","recipientAccountNumber":"string","amount":10.0,"description":"string","reference":"string","initiatedBy":"string"},"multipart":false,"query":[]},{"group":"Internal","method":"POST","path":"/internal/payment","name":"Payment","roles":[],"public":false,"body":{"userId":"string","amount":10.0,"service":"string","description":"string","reference":"string","initiatedBy":"string"},"multipart":false,"query":[]},{"group":"M-Pesa C2B callbacks","method":"POST","path":"/payments/c2b-validation","name":"Validate","roles":[],"public":true,"body":{"transactionType":"string","transID":"string","transTime":"string","transAmount":"string","businessShortCode":"string","billRefNumber":"string","invoiceNumber":"string","orgAccountBalance":"string","thirdPartyTransID":"string","MSISDN":"string","firstName":"string","middleName":"string","lastName":"string"},"multipart":false,"query":[]},{"group":"M-Pesa C2B callbacks","method":"POST","path":"/payments/c2b-confirmation","name":"Confirm","roles":[],"public":true,"body":{"transactionType":"string","transID":"string","transTime":"string","transAmount":"string","businessShortCode":"string","billRefNumber":"string","invoiceNumber":"string","orgAccountBalance":"string","thirdPartyTransID":"string","MSISDN":"string","firstName":"string","middleName":"string","lastName":"string"},"multipart":false,"query":[]},{"group":"M-Pesa C2B","method":"POST","path":"/payments/mpesa/c2b/register-urls","name":"Register urls","roles":[],"public":true,"body":null,"multipart":false,"query":[]},{"group":"M-Pesa C2B","method":"POST","path":"/payments/mpesa/c2b/simulate","name":"Simulate","roles":[],"public":true,"body":null,"multipart":false,"query":[]},{"group":"Payment bridge","method":"GET","path":"/payments/stripe/config","name":"Config","roles":[],"public":true,"body":null,"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/stk-callback","name":"Handle mpesa callback","roles":[],"public":true,"body":{"body":"string","stkCallback":"string","merchantRequestID":"string","checkoutRequestID":"string","resultCode":0,"resultDesc":"string","callbackMetadata":"string","item":["string"],"name":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/b2c/result","name":"Mpesa b2c result","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/b2c/timeout","name":"Mpesa b2c timeout","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/b2b/result","name":"Mpesa b2b result","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/b2b/timeout","name":"Mpesa b2b timeout","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/balance/result","name":"Mpesa balance result","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/balance/timeout","name":"Mpesa balance timeout","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/transactionstatus/result","name":"Mpesa transaction status result","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/transactionstatus/timeout","name":"Mpesa transaction status timeout","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/reversal/result","name":"Mpesa reversal result","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/reversal/timeout","name":"Mpesa reversal timeout","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/b2pochi/result","name":"Mpesa b2 pochi result","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/b2pochi/timeout","name":"Mpesa b2 pochi timeout","roles":[],"public":true,"body":{"result":"string","resultType":0,"resultCode":"string","resultDesc":"string","originatorConversationID":"string","conversationID":"string","transactionID":"string","resultParameters":"string","resultParameter":["string"],"key":"string","value":{}},"multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/mpesa/pull/callback","name":"Mpesa pull transactions callback","roles":[],"public":true,"body":"string","multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/stripe/webhook","name":"Stripe webhook","roles":[],"public":true,"body":"string","multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/stripe/connect/webhook","name":"Stripe connect webhook","roles":[],"public":true,"body":"string","multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/paypal/webhook","name":"Paypal webhook","roles":[],"public":true,"body":"string","multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/flutterwave/webhook","name":"Flutterwave webhook","roles":[],"public":true,"body":"string","multipart":false,"query":[]},{"group":"Payment callback","method":"POST","path":"/payments/nowpayments/webhook","name":"Now payments webhook","roles":[],"public":true,"body":"string","multipart":false,"query":[]},{"group":"Payment","method":"POST","path":"/payments/deduct","name":"Deduct","roles":[],"public":true,"body":{"amount":10.0,"service":"string","description":"string","reference":"string"},"multipart":false,"query":[]},{"group":"Payment","method":"GET","path":"/payments/history","name":"Get history","roles":[],"public":true,"body":null,"multipart":false,"query":[{"name":"status","required":false,"default":""},{"name":"service","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances","name":"Get all balances","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/stripe","name":"Get stripe balance","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/paypal","name":"Get paypal balance","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/flutterwave","name":"Get flutterwave balance","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/nowpayments","name":"Get now payments balance","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/mpesa","name":"Get mpesa balance","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/saved","name":"Get latest saved balances","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Provider balance","method":"GET","path":"/admin/gateway-balances/saved/{provider}","name":"Get saved balance history","roles":["ADMIN","FINANCE","OPERATIONS"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"System","method":"GET","path":"/system/health","name":"Health","roles":[],"public":true,"body":null,"multipart":false,"query":[]},{"group":"System","method":"GET","path":"/system/health/details","name":"Health details","roles":[],"public":true,"body":null,"multipart":false,"query":[]},{"group":"System","method":"GET","path":"/system/test-token","name":"Test token","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Transaction","method":"GET","path":"/transactions/history","name":"Get history","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{userId}/profile","name":"Get profile","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/search","name":"Search users","roles":["ADMIN"],"public":false,"body":null,"multipart":false,"query":[{"name":"query","required":false,"default":""},{"name":"role","required":false,"default":""},{"name":"verified","required":false,"default":""},{"name":"active","required":false,"default":""},{"name":"archived","required":false,"default":""}]},{"group":"User profile","method":"GET","path":"/users/all","name":"Get all users","roles":["ADMIN"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/collectors","name":"Search collectors","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[{"name":"query","required":false,"default":""},{"name":"verified","required":false,"default":""},{"name":"active","required":false,"default":""},{"name":"archived","required":false,"default":""}]},{"group":"User profile","method":"GET","path":"/users/{userId}/stats","name":"Get user stats","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{userId}/reviews","name":"Get reviews","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"POST","path":"/users/{userId}/like","name":"Like user","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"DELETE","path":"/users/{userId}/like","name":"Unlike user","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/likes","name":"Get my likes","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"POST","path":"/users/{userId}/follow","name":"Follow user","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"DELETE","path":"/users/{userId}/follow","name":"Unfollow user","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/following","name":"Get my following","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"POST","path":"/users/{userId}/review","name":"Review user","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"PUT","path":"/users/review/{reviewId}","name":"Edit review","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"DELETE","path":"/users/review/{reviewId}","name":"Delete review","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/views","name":"Get who viewed me","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/viewed","name":"Get who iviewed","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/view-stats","name":"Get my view stats","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{userId}/view-stats","name":"Get user view stats","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/likers","name":"Get my likers","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/followers","name":"Get my followers","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/me/reviews","name":"Get my reviews","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{targetId}/like-status","name":"Get like status","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{targetId}/follow-status","name":"Get follow status","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{targetId}/review-status","name":"Get review status","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"User profile","method":"GET","path":"/users/{targetId}/mutual-follow","name":"Get mutual follow status","roles":["ANY"],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet","name":"Get my wallet","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet/balance","name":"Get balance","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/statement","name":"Get statement","roles":[],"public":false,"body":{"fromDate":"2026-12-31","toDate":"2026-12-31","type":"string"},"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/create","name":"Create wallet","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/deposit","name":"Deposit","roles":[],"public":false,"body":{"amount":10.0,"provider":"string","phoneNumber":"string","payerTillNumber":"string","currency":"string","flutterwavePaymentOptions":"string","customerName":"string","customerPhone":"string","flutterwaveCountryCode":"string","flutterwaveMobileNetwork":"string","nowPaymentsSandboxCase":"string","nowPaymentsPriceCurrency":"string"},"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/transfer","name":"Transfer","roles":[],"public":false,"body":{"amount":10.0,"recipientAccountNumber":"string","description":"string","reference":"string"},"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet/transfer/history","name":"Get transfer history","roles":[],"public":false,"body":null,"multipart":false,"query":[{"name":"status","required":false,"default":""},{"name":"direction","required":false,"default":""},{"name":"fromDate","required":false,"default":""},{"name":"toDate","required":false,"default":""}]},{"group":"Wallet","method":"PUT","path":"/wallet/freeze","name":"Freeze","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/unfreeze","name":"Unfreeze","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/paypal-email","name":"Update paypal email","roles":[],"public":false,"body":{"paypalEmail":"string"},"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/paypal/disconnect","name":"Disconnect paypal","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/paypal/link","name":"Create paypal link","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/paypal/link/confirm","name":"Confirm paypal link","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet/paypal/account","name":"Get paypal account","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/mpesa-phone","name":"Update mpesa phone","roles":[],"public":false,"body":{"mpesaPhoneNumber":"string"},"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/pochi-phone","name":"Update pochi phone","roles":[],"public":false,"body":{"pochiPhoneNumber":"string"},"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/stripe/setup-intent","name":"Create stripe setup intent","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/stripe/setup-intent/confirm","name":"Confirm stripe setup intent","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet/stripe/cards","name":"List stripe saved cards","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"DELETE","path":"/wallet/stripe/cards/{paymentMethodId}","name":"Remove stripe saved card","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"DELETE","path":"/wallet/stripe/cards","name":"Remove stripe saved card missing id","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"DELETE","path":"/wallet/stripe/cards/","name":"Remove stripe saved card missing id","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/stripe/cards/{paymentMethodId}/default","name":"Set default stripe saved card","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"PUT","path":"/wallet/stripe/cards/default","name":"Set default stripe saved card missing id","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/stripe/connect/link","name":"Link stripe connect account","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"DELETE","path":"/wallet/stripe/connect/link","name":"Unlink stripe connect account","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet/stripe/connect/account","name":"Get stripe connect account","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/stripe/connect/refresh","name":"Refresh stripe connect status","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/deposit/paypal/confirm","name":"Confirm paypal deposit","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/deposit/stripe/confirm","name":"Confirm stripe deposit","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/deposit/flutterwave/confirm","name":"Confirm flutterwave deposit","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/flutterwave/link","name":"Link flutterwave account","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"POST","path":"/wallet/flutterwave/link/confirm","name":"Confirm flutterwave link","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"DELETE","path":"/wallet/flutterwave/link","name":"Unlink flutterwave account","roles":[],"public":false,"body":null,"multipart":false,"query":[]},{"group":"Wallet","method":"GET","path":"/wallet/flutterwave/account","name":"Get flutterwave account","roles":[],"public":false,"body":null,"multipart":false,"query":[]}]};
+const THEMES = [{"id":"mintwave","name":"Mintwave","c1":"#0FA47F","c2":"#2BC4D9","c3":"#F2B84B","bg1":"#E6FBF3","bg2":"#D2F3EA","text":"#0B3B33","dark":false,"pattern":"waves","radius":14},{"id":"citrusgrove","name":"Citrus Grove","c1":"#E8750C","c2":"#7CB518","c3":"#F9C80E","bg1":"#FFF4DA","bg2":"#FFE8BD","text":"#3D2200","dark":false,"pattern":"hexagons","radius":17},{"id":"nimbus","name":"Nimbus","c1":"#3B6FE0","c2":"#7AA2F7","c3":"#22B8CF","bg1":"#E8EFFF","bg2":"#D9E4FB","text":"#16264D","dark":false,"pattern":"contours","radius":20},{"id":"peonyrush","name":"Peony Rush","c1":"#D6336C","c2":"#FF8FA3","c3":"#845EF7","bg1":"#FFECF2","bg2":"#FFDCE7","text":"#4A1128","dark":false,"pattern":"bubbles","radius":23},{"id":"duneglow","name":"Dune Glow","c1":"#B4532A","c2":"#D9A441","c3":"#5E8C61","bg1":"#F8EDDC","bg2":"#EFDDC2","text":"#3A2414","dark":false,"pattern":"dunes","radius":14},{"id":"nightbloom","name":"Nightbloom","c1":"#B57BFF","c2":"#FF5DB1","c3":"#5EEAD4","bg1":"#160C28","bg2":"#22123F","text":"#F3E9FF","dark":true,"pattern":"stars","radius":17},{"id":"deepcurrent","name":"Deep Current","c1":"#22D3EE","c2":"#38BDF8","c3":"#34D399","bg1":"#05182A","bg2":"#08304A","text":"#E0F7FF","dark":true,"pattern":"currents","radius":20},{"id":"voltage","name":"Voltage","c1":"#FFE600","c2":"#FF7A00","c3":"#00E5A8","bg1":"#121212","bg2":"#1B1B12","text":"#FFFCDD","dark":true,"pattern":"circuit","radius":23},{"id":"cinderglow","name":"Cinder Glow","c1":"#FF6B4A","c2":"#FFB347","c3":"#E8505B","bg1":"#1D110E","bg2":"#2E1912","text":"#FFEDE6","dark":true,"pattern":"embers","radius":14},{"id":"auroraveil","name":"Aurora Veil","c1":"#4ADE80","c2":"#60A5FA","c3":"#C084FC","bg1":"#06121A","bg2":"#0B2A33","text":"#E8FFF3","dark":true,"pattern":"aurora","radius":17}];
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hexToRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgba = (h, a) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${a})`; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("gb." + CONFIG.id + "." + k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("gb." + CONFIG.id + "." + k, v); } catch (e) { /* storage may be blocked */ } },
+};
+const state = {
+  base: store.get("base", location.protocol.startsWith("http") ? location.origin : "http://localhost:" + CONFIG.port),
+  authUrl: store.get("authUrl", CONFIG.authUrl),
+  token: "", calls: 0, view: "overview", latencies: [], history: [],
+};
+try { state.token = sessionStorage.getItem("gb.token") || ""; } catch (e) { state.token = ""; }
+function setToken(t) { state.token = t || ""; try { sessionStorage.setItem("gb.token", state.token); } catch (e) { /* ignore */ } paintToken(); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2300); }
+function b64urlJson(part) { try { return JSON.parse(decodeURIComponent(escape(atob(part.replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return null; } }
+function claims(t) { const p = (t || "").split("."); return p.length === 3 ? b64urlJson(p[1]) : null; }
+function fmtTime(d = new Date()) { return d.toTimeString().slice(0, 8); }
+function highlight(obj) {
+  const s = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+  return esc(s).replace(/(&quot;(?:\\.|[^&\\]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+    (m, str, colon, bool) => str ? (colon ? `<span class="jk">${str}</span>${colon}` : `<span class="js">${str}</span>`) :
+      bool ? `<span class="jb">${m}</span>` : m === "null" ? `<span class="jz">null</span>` : `<span class="jn">${m}</span>`);
+}
+function short(v) {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "object") { const s = JSON.stringify(v); return s.length > 60 ? s.slice(0, 57) + "..." : s; }
+  const s = String(v); return s.length > 70 ? s.slice(0, 67) + "..." : s;
+}
+function rowsOf(data) {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === "object") {
+    const inner = data.data !== undefined ? data.data : data;
+    if (Array.isArray(inner)) return inner;
+    if (inner && Array.isArray(inner.content)) return inner.content;
+    if (data && Array.isArray(data.content)) return data.content;
+  }
+  return null;
+}
+function unwrap(data) { return data && typeof data === "object" && "success" in data && "data" in data ? data.data : data; }
+function tableHtml(rows) {
+  if (!rows.length) return `<p class="hint">Nothing came back.</p>`;
+  const cols = []; rows.slice(0, 25).forEach((r) => { Object.keys(r || {}).forEach((k) => { if (!cols.includes(k)) cols.push(k); }); });
+  const use = cols.slice(0, 8);
+  return `<div class="scroll"><table><thead><tr>${use.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.slice(0, 100).map((r) => `<tr>${use.map((c) => `<td title="${esc(short(r[c]))}">${esc(short(r[c]))}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>` +
+    (rows.length > 100 ? `<p class="hint">Showing 100 of ${rows.length}.</p>` : "");
+}
+function kvHtml(obj) {
+  const keys = Object.keys(obj || {});
+  if (!keys.length) return `<p class="hint">Nothing came back.</p>`;
+  return `<dl class="kv">` + keys.map((k) => `<dt>${esc(k)}</dt><dd>${esc(short(obj[k]))}</dd>`).join("") + `</dl>`;
+}
+function renderAuto(data, mode) {
+  const inner = unwrap(data);
+  const rows = rowsOf(data);
+  if (mode === "json" || (!rows && (typeof inner !== "object" || inner === null))) return `<pre class="json">${highlight(data)}</pre>`;
+  if (mode === "table" || (rows && mode !== "kv")) return rows ? tableHtml(rows) : kvHtml(inner);
+  return kvHtml(inner);
+}
+
+/* ---------- terminal ---------- */
+function log(parts) {
+  const el = $("#log"); const line = document.createElement("div");
+  line.innerHTML = parts; el.appendChild(line);
+  while (el.childNodes.length > 400) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+function logCall(method, url, status, ms, note) {
+  state.calls++; $("#termCount").textContent = state.calls + (state.calls === 1 ? " call" : " calls");
+  const cls = status >= 200 && status < 300 ? "ok" : status === 0 ? "er" : status >= 500 ? "er" : "wr";
+  const path = url.replace(state.base, "").replace(state.authUrl, "(auth)");
+  log(`<span class="dim">${fmtTime()}</span> <span class="mt">${esc(method.padEnd(6))}</span> ${esc(path)} <span class="${cls}">${status || "ERR"}</span> <span class="dim">${Math.round(ms)}ms${note ? " - " + esc(note) : ""}</span>`);
+}
+async function boot() {
+  const lines = [
+    `<span class="ok">garbigo</span> <span class="dim">::</span> ${esc(CONFIG.name)} console`,
+    `<span class="dim">target</span>  ${esc(state.base)}`,
+    `<span class="dim">theme</span>   ${esc(currentTheme().name)}`,
+    `<span class="dim">ready. press</span> Ctrl+Enter <span class="dim">in the explorer to send.</span>`,
+  ];
+  for (const l of lines) { log(l); await new Promise((r) => setTimeout(r, 140)); }
+}
+$("#termHead").onclick = () => $("#term").classList.toggle("min");
+
+/* ---------- http ---------- */
+async function call({ method = "GET", path, body, headers = {}, base, authless = false }) {
+  const root = (base || state.base).replace(/\/$/, "");
+  const url = /^https?:/i.test(path) ? path : root + (path.startsWith("/") ? path : "/" + path);
+  const h = { Accept: "application/json, text/plain, */*", ...headers };
+  let payload;
+  if (body !== undefined && body !== null && body !== "") {
+    payload = typeof body === "string" ? body : JSON.stringify(body);
+    if (!h["Content-Type"]) h["Content-Type"] = "application/json";
+  }
+  if (state.token && !authless && !h.Authorization) h.Authorization = "Bearer " + state.token;
+  const t0 = performance.now();
+  try {
+    const res = await fetch(url, { method, headers: h, body: payload });
+    const text = await res.text();
+    const ms = performance.now() - t0;
+    let data = text; try { data = text ? JSON.parse(text) : null; } catch (e) { /* plain text */ }
+    logCall(method, url, res.status, ms);
+    const out = { ok: res.ok, status: res.status, statusText: res.statusText, ms, data, text, headers: [...res.headers.entries()], url, method, sent: { headers: h, body: payload } };
+    state.history.unshift({ method, path, status: res.status, ms: Math.round(ms) }); state.history = state.history.slice(0, 15);
+    return out;
+  } catch (e) {
+    const ms = performance.now() - t0;
+    logCall(method, url, 0, ms, e.message);
+    return { ok: false, status: 0, ms, data: null, text: "", error: e, headers: [], url, method, sent: { headers: h, body: payload } };
+  }
+}
+function curlOf(r) {
+  const parts = [`curl -X ${r.method} '${r.url}'`];
+  Object.entries(r.sent.headers).forEach(([k, v]) => parts.push(`  -H '${k}: ${k.toLowerCase() === "authorization" ? String(v).replace(/(Bearer|Basic) .+/, "$1 <redacted>") : v}'`));
+  if (r.sent.body) parts.push(`  -d '${String(r.sent.body).replace(/'/g, "'\\''")}'`);
+  return parts.join(" \\\n");
+}
+
+/* ---------- theme + backdrop ---------- */
+function currentTheme() { const id = store.get("theme", THEMES[0].id); return THEMES.find((t) => t.id === id) || THEMES[0]; }
+function applyTheme(t) {
+  const s = document.documentElement.style;
+  const dark = t.dark;
+  const set = (k, v) => s.setProperty(k, v);
+  set("--c1", t.c1); set("--c2", t.c2); set("--c3", t.c3); set("--bg1", t.bg1); set("--bg2", t.bg2); set("--text", t.text);
+  set("--muted", rgba(t.text, dark ? .66 : .62));
+  set("--card", dark ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.72)");
+  set("--card2", dark ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.5)");
+  set("--line", dark ? "rgba(255,255,255,.14)" : rgba(t.text, .14));
+  set("--on", dark ? "#06121a" : "#ffffff");
+  set("--r", (t.radius || 18) + "px");
+  document.documentElement.dataset.dark = dark ? "1" : "0";
+  store.set("theme", t.id);
+  $("#themeSel").value = t.id;
+  $("#logo").innerHTML = logoSvg(46);
+  Backdrop.set(t);
+}
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function hexPath(g, x, y, r) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; const px = x + r * Math.cos(a), py = y + r * Math.sin(a); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
+let GAIN = 1;
+const pa = (h, a) => rgba(h, Math.min(1, a * GAIN));
+const PAINT = {
+  waves(g, w, h, t, c) { for (let i = 0; i < 5; i++) { g.beginPath(); const y0 = h * (.35 + i * .13), amp = 18 + i * 7, k = .004 + i * .0013, sp = .5 + i * .17; g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, y0 + Math.sin(x * k + t * sp + i) * amp + Math.sin(x * k * 2.3 - t * sp * .7) * amp * .4); g.lineTo(w, h); g.closePath(); g.fillStyle = pa(c[i % 3], .07 + .02 * i); g.fill(); } },
+  hexagons(g, w, h, t, c) { const r = 34, dx = r * 1.732, dy = r * 1.5; for (let row = -1; row < h / dy + 1; row++) for (let col = -1; col < w / dx + 1; col++) { const x = col * dx + (row & 1 ? dx / 2 : 0), y = row * dy; const d = Math.hypot(x - w * .5, y - h * .5); const a = .04 + .07 * (.5 + .5 * Math.sin(d * .012 - t * 1.1)); hexPath(g, x, y, r - 3); g.lineWidth = 1.2; g.strokeStyle = pa(c[Math.abs(row + col) % 3], a * 1.8); g.stroke(); if (a > .095) { g.fillStyle = pa(c[0], a * .5); g.fill(); } } },
+  contours(g, w, h, t, c) { const cx = w * .5 + Math.sin(t * .1) * w * .1, cy = h * .5; for (let i = 1; i <= 16; i++) { g.beginPath(); for (let a = 0, first = true; a <= 6.34; a += .06, first = false) { const r = i * Math.min(w, h) * .045 * (1 + .12 * Math.sin(a * 3 + t * .4 + i * .3) + .07 * Math.sin(a * 5 - t * .3)); const x = cx + Math.cos(a) * r * 1.4, y = cy + Math.sin(a) * r; first ? g.moveTo(x, y) : g.lineTo(x, y); } g.strokeStyle = pa(c[i % 3], .13); g.lineWidth = 1.3; g.stroke(); } },
+  bubbles(g, w, h, t, c) { for (let i = 0; i < 46; i++) { const r = 5 + rnd(i) * 26, sp = 12 + rnd(i + 50) * 26; const y = (h + 80) - ((t * sp + rnd(i + 9) * (h + 160)) % (h + 160)); const x = rnd(i + 3) * w + Math.sin(t * .6 + i) * 22; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fillStyle = pa(c[i % 3], .07); g.fill(); g.lineWidth = 1.4; g.strokeStyle = pa(c[i % 3], .22); g.stroke(); g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .22, 0, 6.2832); g.fillStyle = "rgba(255,255,255,.35)"; g.fill(); } },
+  dunes(g, w, h, t, c) { const sun = g.createRadialGradient(w * .8, h * .22, 0, w * .8, h * .22, h * .5); sun.addColorStop(0, pa(c[2], .35)); sun.addColorStop(1, pa(c[2], 0)); g.fillStyle = sun; g.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(0, h); const y0 = h * (.45 + i * .11); for (let x = 0; x <= w; x += 10) g.lineTo(x, y0 + Math.sin(x * .0035 + i * 1.7 + t * .12) * (26 + i * 8) + Math.sin(x * .009 - t * .2 + i) * 8); g.lineTo(w, h); g.closePath(); g.fillStyle = pa(c[i % 3], .09 + i * .018); g.fill(); } },
+  stars(g, w, h, t, c) { for (let i = 0; i < 170; i++) { const x = (rnd(i) * w + t * (2 + rnd(i + 5) * 6)) % w, y = rnd(i + 99) * h; const a = .25 + .7 * (.5 + .5 * Math.sin(t * (.6 + rnd(i + 7) * 1.8) + i)); g.fillStyle = pa(c[i % 3], a * .8); g.beginPath(); g.arc(x, y, .6 + rnd(i + 21) * 1.8, 0, 6.2832); g.fill(); } const s = (t % 7) / 7; if (s < .22) { const p = s / .22, x = w * (.1 + .6 * p), y = h * (.08 + .3 * p); const gr = g.createLinearGradient(x, y, x - 140, y - 60); gr.addColorStop(0, pa(c[1], .9)); gr.addColorStop(1, pa(c[1], 0)); g.strokeStyle = gr; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 140, y - 60); g.stroke(); } },
+  currents(g, w, h, t, c) { for (let i = 0; i < 30; i++) { g.beginPath(); const y0 = (i + .5) * h / 30; for (let x = 0; x <= w; x += 10) { const y = y0 + Math.sin(x * .006 + t * .6 + i * .5) * 22 + Math.sin(x * .013 - t * .4 + i) * 8; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.strokeStyle = pa(c[i % 3], .1); g.lineWidth = 1.5; g.stroke(); const px = ((t * 60 + i * 130) % (w + 80)) - 40, py = y0 + Math.sin(px * .006 + t * .6 + i * .5) * 22 + Math.sin(px * .013 - t * .4 + i) * 8; g.fillStyle = pa(c[i % 3], .55); g.beginPath(); g.arc(px, py, 2.4, 0, 6.2832); g.fill(); } },
+  circuit(g, w, h, t, c) { const step = 48; g.lineWidth = 1; g.strokeStyle = pa(c[0], .07); g.beginPath(); for (let x = 0; x < w; x += step) { g.moveTo(x, 0); g.lineTo(x, h); } for (let y = 0; y < h; y += step) { g.moveTo(0, y); g.lineTo(w, y); } g.stroke(); for (let i = 0; i < 34; i++) { let x = Math.floor(rnd(i) * w / step) * step, y = Math.floor(rnd(i + 70) * h / step) * step; const pts = [[x, y]]; for (let s = 0; s < 6; s++) { const horiz = s % 2 === 0, len = (1 + Math.floor(rnd(i * 7 + s) * 4)) * step * (rnd(i + s + 400) > .5 ? 1 : -1); horiz ? x += len : y += len; pts.push([x, y]); } g.beginPath(); pts.forEach((p, k) => k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = pa(c[i % 3], .16); g.lineWidth = 1.6; g.stroke(); let total = 0; const segs = []; for (let k = 1; k < pts.length; k++) { const l = Math.abs(pts[k][0] - pts[k - 1][0]) + Math.abs(pts[k][1] - pts[k - 1][1]); segs.push(l); total += l; } let d = ((t * 70 + i * 90) % total); for (let k = 0; k < segs.length; k++) { if (d <= segs[k]) { const f = d / segs[k]; g.fillStyle = pa(c[i % 3], .9); g.beginPath(); g.arc(pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f, 3, 0, 6.2832); g.fill(); break; } d -= segs[k]; } for (const p of pts) { g.fillStyle = pa(c[i % 3], .3); g.beginPath(); g.arc(p[0], p[1], 2.2, 0, 6.2832); g.fill(); } } },
+  embers(g, w, h, t, c) { for (let i = 0; i < 80; i++) { const sp = 14 + rnd(i) * 30; const y = h + 20 - ((t * sp + rnd(i + 4) * (h + 40)) % (h + 40)); const x = rnd(i + 8) * w + Math.sin(t * .8 + i) * 28; const r = 1.4 + rnd(i + 12) * 3.2; const a = .35 + .55 * Math.abs(Math.sin(t * 2.2 + i)); g.fillStyle = pa(c[i % 3], a * .18); g.beginPath(); g.arc(x, y, r * 4, 0, 6.2832); g.fill(); g.fillStyle = pa(c[i % 3], a); g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); } },
+  aurora(g, w, h, t, c) { for (let i = 0; i < 4; i++) { const col = c[i % 3]; const gr = g.createLinearGradient(0, 0, 0, h * .42); gr.addColorStop(0, pa(col, .0)); gr.addColorStop(.25, pa(col, .16)); gr.addColorStop(1, pa(col, 0)); g.fillStyle = gr; for (let x = 0; x < w; x += 6) { const y = h * .2 + Math.sin(x * .003 + t * .3 + i * 1.3) * h * .08 + Math.sin(x * .008 - t * .5 + i) * h * .03 + i * h * .06; g.save(); g.translate(0, y); g.fillRect(x, 0, 6, h * .42); g.restore(); } } },
+};
+const Backdrop = (() => {
+  const cv = $("#bg"), g = cv.getContext("2d"); let theme = THEMES[0], w = 0, h = 0, raf = 0, last = 0;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function size() { const dpr = Math.min(window.devicePixelRatio || 1, 1.5); w = innerWidth; h = innerHeight; cv.width = w * dpr; cv.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  function frame(ts) { raf = requestAnimationFrame(frame); if (document.hidden || ts - last < 33) return; last = ts; draw(ts / 1000); }
+  function draw(t) { GAIN = theme.dark ? 1.15 : 1.7; g.clearRect(0, 0, w, h); (PAINT[theme.pattern] || PAINT.waves)(g, w, h, t, [theme.c1, theme.c2, theme.c3]); }
+  addEventListener("resize", () => { size(); if (reduce) draw(3); });
+  size();
+  return { set(t) { theme = t; cancelAnimationFrame(raf); if (reduce) draw(3); else raf = requestAnimationFrame(frame); } };
+})();
+function logoSvg(size) {
+  const r = 46, cols = ["var(--c1)", "var(--c2)", "var(--c3)"]; let parts = "";
+  for (let i = 0; i < 3; i++) {
+    const a0 = (-90 + i * 120 + 12) * Math.PI / 180, a1 = a0 + 92 * Math.PI / 180;
+    const x0 = r * Math.cos(a0), y0 = r * Math.sin(a0), x1 = r * Math.cos(a1), y1 = r * Math.sin(a1);
+    const tx = -Math.sin(a1), ty = Math.cos(a1), nx = Math.cos(a1), ny = Math.sin(a1), hd = 15;
+    parts += `<path d="M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}" fill="none" stroke="${cols[i]}" stroke-width="11" stroke-linecap="round"/>` +
+      `<path d="M${(x1 + tx * hd).toFixed(1)},${(y1 + ty * hd).toFixed(1)} L${(x1 + nx * hd * .8).toFixed(1)},${(y1 + ny * hd * .8).toFixed(1)} L${(x1 - nx * hd * .8).toFixed(1)},${(y1 - ny * hd * .8).toFixed(1)}Z" fill="${cols[i]}"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="-70 -70 140 140" aria-hidden="true"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>${parts}</g>` +
+    `<g><path d="M0,24 Q-26,0 0,-24 Q26,0 0,24Z" fill="var(--c1)"><animateTransform attributeName="transform" type="scale" values="0.9;1.08;0.9" dur="2.4s" repeatCount="indefinite"/></path><line x1="0" y1="19" x2="0" y2="-14" stroke="#fff" stroke-opacity=".75" stroke-width="2.4" stroke-linecap="round"/></g></svg>`;
+}
+
+/* ---------- health ---------- */
+async function pingHealth() {
+  if (!CONFIG.health) { $("#htxt").textContent = "no health route"; return; }
+  const r = await call({ path: CONFIG.health.path, authless: true });
+  const up = r.status > 0 && r.status < 500;
+  $("#hdot").className = "dot " + (up ? "up" : "down");
+  $("#htxt").textContent = up ? `up - ${Math.round(r.ms)}ms` : (r.status ? `error ${r.status}` : "unreachable");
+  if ($("#hdot2")) { $("#hdot2").className = $("#hdot").className; $("#htxt2").textContent = $("#htxt").textContent; }
+  if (up) { state.latencies.push(r.ms); state.latencies = state.latencies.slice(-24); }
+  if (state.view === "overview") paintSpark();
+}
+function paintSpark() {
+  const el = $("#spark"); if (!el) return; const v = state.latencies; if (v.length < 2) { el.innerHTML = ""; return; }
+  const max = Math.max(...v, 10), W = 300, H = 46;
+  const pts = v.map((x, i) => `${(i / (v.length - 1) * W).toFixed(1)},${(H - 4 - x / max * (H - 10)).toFixed(1)}`).join(" ");
+  el.innerHTML = `<polyline points="${pts}" fill="none" stroke="var(--c1)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+/* ---------- token chip ---------- */
+function paintToken() {
+  const c = claims(state.token); const chip = $("#tokchip");
+  if (!state.token) { chip.textContent = CONFIG.authMode === "none" ? "no auth needed" : "signed out"; return; }
+  const who = c && (c.email || c.sub) ? (c.email || c.sub) : "token set";
+  const left = c && c.exp ? Math.max(0, c.exp - Date.now() / 1000) : null;
+  chip.textContent = left === null ? who : `${who} - ${left > 90 ? Math.round(left / 60) + " min" : Math.round(left) + "s"} left`;
+}
+setInterval(paintToken, 15000);
+
+/* ---------- views ---------- */
+const ICONS = {
+  overview: "M3 11l9-8 9 8M5 10v10h14V10",
+  signin: "M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3",
+  live: "M3 12h4l3-8 4 16 3-8h4",
+  explorer: "M4 4h16v16H4zM8 9l3 3-3 3M13 15h4",
+  endpoints: "M4 6h16M4 12h16M4 18h10",
+  themes: "M12 3a9 9 0 100 18 4 4 0 000-8 4 4 0 010-8z",
+};
+const VIEWS = [
+  { id: "overview", label: "Overview" },
+  ...(CONFIG.authMode !== "none" ? [{ id: "signin", label: CONFIG.authMode === "basic-token" ? "Get a token" : "Sign in" }] : []),
+  ...((CONFIG.panels || []).length ? [{ id: "live", label: "Live panels" }] : []),
+  { id: "explorer", label: "Explorer" },
+  { id: "endpoints", label: "Endpoints" },
+  { id: "themes", label: "Themes" },
+];
+function buildNav() {
+  $("#nav").innerHTML = VIEWS.map((v) => `<button data-v="${v.id}"><svg viewBox="0 0 24 24"><path d="${ICONS[v.id] || ICONS.overview}"/></svg><span>${esc(v.label)}</span></button>`).join("");
+  $("#nav").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.dataset.v); $("#side").classList.remove("open"); };
+}
+function go(id) {
+  state.view = id;
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === id));
+  const v = VIEWS.find((x) => x.id === id) || VIEWS[0];
+  $("#title").textContent = id === "overview" ? CONFIG.name : v.label;
+  const fn = { overview: viewOverview, signin: viewSignin, live: viewLive, explorer: viewExplorer, endpoints: viewEndpoints, themes: viewThemes }[id];
+  $("#view").innerHTML = ""; fn($("#view")); $("#view").scrollTop = 0;
+}
+function stat(label, value) { return `<div class="card stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`; }
+
+function viewOverview(el) {
+  const cat = CONFIG.catalog; const pub = cat.filter((e) => e.public).length; const groups = new Set(cat.map((e) => e.group)).size;
+  el.innerHTML = `
+  <div class="card hero"><div>${logoSvg(110)}</div><div><h2>${esc(CONFIG.name)}</h2><p>${esc(CONFIG.tagline)}</p>
+  <p style="margin-top:10px"><span class="badge pill">port ${esc(CONFIG.port)}</span> <span class="badge pill">${esc(state.base)}</span></p></div></div>
+  <div class="grid g3" style="margin-top:14px">${stat("endpoints", cat.length)}${stat("controllers", groups)}${stat("public routes", pub)}${stat("protected routes", cat.length - pub)}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Health</h3><div class="row" style="align-items:center"><span class="chip"><span class="dot" id="hdot2"></span><span id="htxt2">-</span></span></div>
+      <svg id="spark" class="spark" viewBox="0 0 300 46" preserveAspectRatio="none"></svg><p class="hint">Latency of the last checks. The page checks every 10 seconds.</p></div>
+    <div class="card"><h3>Quick start</h3><ol class="steps">${(CONFIG.quickstart || []).map((s) => `<li>${s}</li>`).join("")}</ol></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Where is it running?</h3><div class="row"><div><label>This service</label><input id="baseIn" value="${esc(state.base)}"></div>
+  ${CONFIG.authMode === "jwt" && CONFIG.id !== "auth" ? `<div><label>Auth service (sign in)</label><input id="authIn" value="${esc(state.authUrl)}"></div>` : ""}
+  <div class="fix"><button class="btn" id="saveUrls">Save</button></div></div></div>`;
+  $("#saveUrls").onclick = () => { state.base = $("#baseIn").value.trim().replace(/\/$/, ""); store.set("base", state.base); if ($("#authIn")) { state.authUrl = $("#authIn").value.trim().replace(/\/$/, ""); store.set("authUrl", state.authUrl); } toast("Saved"); pingHealth(); };
+  const mirror = () => { $("#hdot2").className = $("#hdot").className; $("#htxt2").textContent = $("#htxt").textContent; paintSpark(); };
+  mirror();
+}
+
+function viewSignin(el) {
+  const basic = CONFIG.authMode === "basic-token";
+  const c = claims(state.token);
+  el.innerHTML = `<div class="grid g2"><div class="card"><h3>${basic ? "Ask for an access token" : "Sign in"}</h3>
+  <div class="grid"><div><label>${basic ? "Username" : "Email"}</label><input id="si_u" autocomplete="username" value="${esc(store.get("u", ""))}"></div>
+  <div><label>Password</label><input id="si_p" type="password" autocomplete="current-password"></div>
+  ${!basic && CONFIG.id !== "auth" ? `<p class="hint">Signing in at <b>${esc(state.authUrl)}</b>. Change it on the Overview page.</p>` : ""}
+  <div class="row"><div class="fix"><button class="btn" id="si_go">${basic ? "Get token" : "Sign in"}</button></div><div class="fix"><button class="btn ghost" id="si_out">Clear token</button></div></div>
+  <div id="si_msg" class="hint"></div></div></div>
+  <div class="card"><h3>Current token</h3><div id="si_claims">${claimsHtml(c)}</div></div></div>`;
+  $("#si_out").onclick = () => { setToken(""); $("#si_claims").innerHTML = claimsHtml(null); toast("Token cleared"); };
+  const run = async () => {
+    const u = $("#si_u").value.trim(), p = $("#si_p").value; store.set("u", u);
+    $("#si_go").disabled = true; $("#si_msg").textContent = "Working...";
+    let r;
+    if (basic) {
+      r = await call({ method: "POST", path: CONFIG.tokenPath, authless: true, headers: { Authorization: "Basic " + btoa(u + ":" + p) } });
+    } else {
+      r = await call({ method: "POST", path: (CONFIG.id === "auth" ? "" : state.authUrl) + CONFIG.signinPath, base: CONFIG.id === "auth" ? state.base : "", body: { email: u, password: p }, authless: true });
+    }
+    $("#si_go").disabled = false;
+    const tok = r.data && typeof r.data === "object" ? r.data[CONFIG.tokenField] : null;
+    if (tok) { setToken(tok); $("#si_msg").textContent = "Signed in."; $("#si_claims").innerHTML = claimsHtml(claims(tok)); toast("Token saved for this tab"); }
+    else $("#si_msg").innerHTML = `<span style="color:var(--bad)">${esc(r.status ? "The service answered " + r.status : "Could not reach the service")}.</span> ${esc(short(r.data && (r.data.message || r.data.error) || r.text || (r.error && r.error.message) || ""))}`;
+  };
+  $("#si_go").onclick = run; $("#si_p").onkeydown = (e) => { if (e.key === "Enter") run(); };
+}
+function claimsHtml(c) {
+  if (!state.token) return `<p class="hint">You are not signed in. Requests that need a token will be refused.</p>`;
+  if (!c) return `<p class="hint">A token is set. It is not a standard JWT, so there is nothing to decode.</p>`;
+  const rows = {}; for (const k of ["sub", "email", "role", "roles", "iat", "exp"]) if (c[k] !== undefined) rows[k] = (k === "iat" || k === "exp") ? new Date(c[k] * 1000).toLocaleString() : c[k];
+  return kvHtml(Object.keys(rows).length ? rows : c);
+}
+
+function viewLive(el) {
+  const panels = CONFIG.panels;
+  el.innerHTML = `<div class="grid g2">${panels.map((p, i) => `<div class="card" id="pn${i}"><h3>${esc(p.title)}</h3><div class="pbody"><p class="hint">${esc(p.hint || "Press run.")}</p></div>
+    ${p.fields ? `<div class="grid" style="margin:10px 0">${p.fields.map((f) => `<div><label>${esc(f.label)}</label><input data-f="${esc(f.name)}" value="${esc(f.value || "")}"></div>`).join("")}</div>` : ""}
+    <div class="row"><div class="fix"><button class="btn sm" data-run="${i}">Run</button></div></div></div>`).join("")}</div>`;
+  el.onclick = async (e) => {
+    const b = e.target.closest("[data-run]"); if (!b) return; const i = +b.dataset.run, p = panels[i], box = $(`#pn${i} .pbody`);
+    const vals = {}; el.querySelectorAll(`#pn${i} [data-f]`).forEach((n) => { vals[n.dataset.f] = n.value; });
+    const fillUri = (s) => String(s).replace(/\{(\w+)\}/g, (m, k) => encodeURIComponent(vals[k] ?? ""));
+    const fillJson = (s) => String(s).replace(/\{(\w+)\}/g, (m, k) => JSON.stringify(String(vals[k] ?? "")).slice(1, -1));
+    b.disabled = true; box.innerHTML = `<p class="hint">Loading...</p>`;
+    const r = await call({ method: p.method || "GET", path: fillUri(p.path), body: p.body ? JSON.parse(fillJson(JSON.stringify(p.body))) : undefined });
+    b.disabled = false;
+    if (!r.ok) { box.innerHTML = `<p class="hint" style="color:var(--bad)">${esc(r.status ? "Answered " + r.status : "Could not reach the service")}. ${esc(short(r.data && (r.data.message || r.data.error) || r.text || ""))}</p>`; return; }
+    box.innerHTML = renderAuto(r.data, p.render);
+  };
+}
+
+function viewEndpoints(el) {
+  el.innerHTML = `<div class="card"><div class="row"><div><label>Filter</label><input id="epq" placeholder="type a path, a verb or a role"></div></div><div id="eplist" style="margin-top:12px"></div></div>`;
+  const paint = () => {
+    const q = $("#epq").value.toLowerCase(); const by = {};
+    CONFIG.catalog.forEach((e, i) => { const hay = `${e.method} ${e.path} ${e.group} ${e.name} ${(e.roles || []).join(" ")}`.toLowerCase(); if (!q || hay.includes(q)) (by[e.group] = by[e.group] || []).push([e, i]); });
+    $("#eplist").innerHTML = Object.keys(by).map((g) => `<div class="cat-group"><h4>${esc(g)} (${by[g].length})</h4>${by[g].map(([e, i]) => `<div class="ep" data-i="${i}"><span class="badge m-${e.method}">${e.method}</span><code>${esc(e.path)}</code>${e.public ? `<span class="badge pill">open</span>` : (e.roles || []).length ? `<span class="badge pill">${esc(e.roles.join(" / "))}</span>` : ""}<span class="nm">${esc(e.name)}</span></div>`).join("")}</div>`).join("") || `<p class="hint">No endpoint matches.</p>`;
+  };
+  paint(); $("#epq").oninput = paint;
+  $("#eplist").onclick = (e) => { const n = e.target.closest(".ep"); if (!n) return; state.pick = CONFIG.catalog[+n.dataset.i]; go("explorer"); };
+}
+
+function viewExplorer(el) {
+  const pick = state.pick || { method: "GET", path: CONFIG.health ? CONFIG.health.path : "/", body: null, query: [] }; state.pick = null;
+  const vars = [...new Set((pick.path.match(/\{(\w+)\}/g) || []).map((s) => s.slice(1, -1)))];
+  const qs = (pick.query || []).map((q) => q.name);
+  el.innerHTML = `<div class="grid g2"><div class="card"><h3>Request</h3>
+  <div class="row"><div class="fix" style="min-width:110px"><label>Method</label><select id="xm">${["GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => `<option ${m === pick.method ? "selected" : ""}>${m}</option>`).join("")}</select></div>
+  <div style="flex:3"><label>Path</label><input id="xp" value="${esc(pick.path)}" spellcheck="false"></div></div>
+  ${vars.length ? `<div class="grid" style="margin-top:10px">${vars.map((v) => `<div><label>{${esc(v)}}</label><input data-var="${esc(v)}" placeholder="value for ${esc(v)}"></div>`).join("")}</div>` : ""}
+  ${qs.length ? `<div class="grid" style="margin-top:10px">${(pick.query || []).map((q) => `<div><label>?${esc(q.name)}${q.required ? " (required)" : ""}</label><input data-q="${esc(q.name)}" value="${esc(q.default || "")}"></div>`).join("")}</div>` : ""}
+  <div style="margin-top:10px"><label>JSON body</label><textarea id="xb" spellcheck="false">${pick.body ? esc(JSON.stringify(pick.body, null, 2)) : ""}</textarea></div>
+  ${pick.multipart ? `<p class="hint">This route takes a file upload. Use Postman for multipart requests.</p>` : ""}
+  <div class="row" style="margin-top:10px"><div class="fix"><button class="btn" id="xs">Send</button></div><div class="fix"><button class="btn ghost" id="xc">Copy as curl</button></div></div>
+  <p class="hint">Ctrl+Enter sends. ${state.token ? "Your token is attached." : "You are not signed in, so no token is attached."}</p></div>
+  <div class="card"><h3>Response <span id="xst"></span></h3><div id="xr"><p class="hint">Nothing sent yet.</p></div></div></div>`;
+  let last = null;
+  const build = () => {
+    let path = $("#xp").value.trim();
+    el.querySelectorAll("[data-var]").forEach((i) => { path = path.split("{" + i.dataset.var + "}").join(encodeURIComponent(i.value || "")); });
+    const q = []; el.querySelectorAll("[data-q]").forEach((i) => { if (i.value.trim()) q.push(encodeURIComponent(i.dataset.q) + "=" + encodeURIComponent(i.value.trim())); });
+    if (q.length) path += (path.includes("?") ? "&" : "?") + q.join("&");
+    return { method: $("#xm").value, path, body: $("#xb").value.trim() || undefined };
+  };
+  const send = async () => {
+    const req = build(); $("#xs").disabled = true; $("#xr").innerHTML = `<p class="hint">Sending...</p>`;
+    if (req.body) { try { JSON.parse(req.body); } catch (e) { $("#xs").disabled = false; $("#xr").innerHTML = `<p class="hint" style="color:var(--bad)">The body is not valid JSON: ${esc(e.message)}</p>`; return; } }
+    const r = await call(req); last = r; $("#xs").disabled = false;
+    $("#xst").innerHTML = `<span class="badge ${r.ok ? "m-GET" : "m-DELETE"}">${r.status || "no answer"}</span> <span class="hint">${Math.round(r.ms)} ms</span>`;
+    const body = r.status === 0 ? `<p class="hint" style="color:var(--bad)">${esc((r.error && r.error.message) || "Could not reach the service")}. If it runs somewhere else, set its address on the Overview page. A browser also blocks cross-origin calls the service does not allow.</p>` : `<pre class="json">${highlight(r.data !== null && typeof r.data === "object" ? r.data : r.text || "(empty)")}</pre>`;
+    const hdr = r.headers.length ? `<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Response headers (${r.headers.length})</summary><dl class="kv" style="margin-top:8px">${r.headers.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></details>` : "";
+    $("#xr").innerHTML = body + hdr;
+  };
+  $("#xs").onclick = send;
+  $("#xc").onclick = async () => { const req = build(); const url = (req.path.startsWith("http") ? req.path : state.base + req.path); const text = curlOf({ method: req.method, url, sent: { headers: { ...(state.token ? { Authorization: "Bearer <redacted>" } : {}), ...(req.body ? { "Content-Type": "application/json" } : {}) }, body: req.body } }); try { await navigator.clipboard.writeText(text); toast("curl copied"); } catch (e) { $("#xr").innerHTML = `<pre class="json">${esc(text)}</pre>`; } };
+  el.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } };
+  if (state.history.length) { const h = document.createElement("div"); h.className = "card"; h.style.marginTop = "14px"; h.innerHTML = `<h3>Recent calls</h3>${tableHtml(state.history)}`; el.appendChild(h); }
+}
+
+function viewThemes(el) {
+  const cur = currentTheme().id;
+  el.innerHTML = `<div class="themes">${THEMES.map((t) => `<div class="theme ${t.id === cur ? "on" : ""}" data-t="${t.id}" style="background:linear-gradient(150deg,${t.bg1},${t.bg2});color:${t.text}"><b>${esc(t.name)}</b><small>${esc(t.pattern)} backdrop</small><div class="sw"><i style="background:${t.c1}"></i><i style="background:${t.c2}"></i><i style="background:${t.c3}"></i></div></div>`).join("")}</div>
+  <p class="hint" style="margin-top:12px">Your choice is kept in this browser.</p>`;
+  el.onclick = (e) => { const n = e.target.closest(".theme"); if (!n) return; applyTheme(THEMES.find((t) => t.id === n.dataset.t)); viewThemes(el); };
+}
+
+/* ---------- start ---------- */
+$("#themeSel").innerHTML = THEMES.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
+$("#themeSel").onchange = (e) => { applyTheme(THEMES.find((t) => t.id === e.target.value)); if (state.view === "themes") go("themes"); };
+$("#burger").onclick = () => $("#side").classList.toggle("open");
+$("#svc").textContent = CONFIG.name;
+$("#foot").innerHTML = `Garbigo smart waste platform<br>${esc(CONFIG.name)} on port ${esc(CONFIG.port)}`;
+document.title = "Garbigo - " + CONFIG.name + " console";
+buildNav(); applyTheme(currentTheme()); paintToken(); go("overview"); boot();
+pingHealth(); setInterval(pingHealth, 10000);
+</script>
+</body>
+</html>

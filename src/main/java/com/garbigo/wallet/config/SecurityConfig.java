@@ -20,6 +20,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -33,6 +34,9 @@ public class SecurityConfig {
 
     @Value("${frontend.url:http://localhost:3000}")
     private String frontendUrl;
+
+    @Value("${cors.allowed-origin-patterns:}")
+    private List<String> extraOrigins;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter, InternalApiKeyFilter internalApiKeyFilter,
                            JsonMapper objectMapper) {
@@ -93,6 +97,9 @@ public class SecurityConfig {
                     "/v3/api-docs/**",
                     "/swagger-ui.html",
                     "/pay/**",
+                    "/console",
+                    "/console/",
+                    "/console/**",
                     "/payments/stripe/config"
                 ).permitAll()
 
@@ -165,9 +172,17 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(frontendUrl));
+        // The configured frontend URL plus any localhost / 127.0.0.1 port, so
+        // `flutter run -d web-server` and the browser console work whatever
+        // port they pick. Extra origins: CORS_ALLOWED_ORIGINS (comma separated).
+        List<String> origins = new ArrayList<>();
+        origins.add(frontendUrl);
+        origins.addAll(List.of("http://localhost:*", "http://127.0.0.1:*", "https://localhost:*"));
+        origins.addAll(extraOrigins);
+        configuration.setAllowedOriginPatterns(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With", "X-Internal-Api-Key", "X-API-Key"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

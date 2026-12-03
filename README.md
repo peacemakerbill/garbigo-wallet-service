@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="docs/assets/banner.svg" width="100%" alt="Garbigo Wallet Service"/>
+</p>
+
+<p align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&color=6DB33F&height=240&section=header&text=Garbigo%20Wallet%20Service&fontSize=52&fontColor=ffffff&fontAlignY=34&desc=Multi-provider%20digital%20wallet%20and%20payment%20orchestration%20microservice&descSize=18&descAlignY=58&animation=fadeIn" alt="Garbigo Wallet Service - multi-provider digital wallet and payment orchestration microservice banner" />
 </p>
 
@@ -616,3 +620,13 @@ Spring Boot microservice · Java fintech backend · digital wallet API Java · m
 <p align="center">
   <sub>Made in Nairobi, Kenya · <a href="https://github.com/peacemakerbill">@peacemakerbill</a></sub>
 </p>
+
+## Console, Postman and local wiring
+
+**Console.** Start the service and open <http://localhost:8084/console/>. It is a single static page (no build step, nothing to install) with ten themes, a live health check, an endpoint explorer built from this service's controllers and panels for the common tasks. The console covers balances, deposits, disbursements, transfers, ledger, gateway balances and reconciliation. Stripe card deposits open the hosted page under `/pay/`.
+
+**Postman.** Import both files from [`postman/`](postman/): `garbigo-wallet-service.postman_collection.json` and `garbigo-wallet-local.postman_environment.json`. Fill in the blank credentials in the environment (they are blank on purpose and must never be committed).
+
+**CORS.** The service accepts browser calls from any `localhost` or `127.0.0.1` port, which covers `flutter run -d web-server` and the console. Add other origins with `CORS_ALLOWED_ORIGINS` (comma separated).
+
+**Ports used locally.** auth 8080, collection 8081, wallet 8084, C2B 8090.
