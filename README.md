@@ -623,7 +623,7 @@ Spring Boot microservice · Java fintech backend · digital wallet API Java · m
 
 ## Console, Postman and local wiring
 
-**Console.** Start the service and open <http://localhost:8084/console/>. It is a single static page (no build step, nothing to install) with ten themes, a live health check, an endpoint explorer built from this service's controllers and panels for the common tasks. The console covers balances, deposits, disbursements, transfers, ledger, gateway balances and reconciliation. Stripe card deposits open the hosted page under `/pay/`.
+**Console.** Start the service and open <http://localhost:8084/console/>. It is a single static page (no build step, nothing to install) with ten themes, a live health check, an endpoint explorer built from this service's controllers and panels for the common tasks. The console covers balances, deposits, disbursements, transfers, ledger, gateway balances and reconciliation. Stripe card deposits open the hosted page under `/pay/`. The page also simulates the wallet screen of the Flutter app, and a standalone copy is in `test-client/wallet-console.html` for opening it without the service running.
 
 **Postman.** Import both files from [`postman/`](postman/): `garbigo-wallet-service.postman_collection.json` and `garbigo-wallet-local.postman_environment.json`. Fill in the blank credentials in the environment (they are blank on purpose and must never be committed).
 
