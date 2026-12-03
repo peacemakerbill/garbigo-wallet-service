@@ -91,7 +91,9 @@ public class SecurityConfig {
                     "/system/health/details",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
-                    "/swagger-ui.html"
+                    "/swagger-ui.html",
+                    "/pay/**",
+                    "/payments/stripe/config"
                 ).permitAll()
 
                 // ── 2. Public: payment provider callbacks ──────────────────

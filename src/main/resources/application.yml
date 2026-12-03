@@ -191,6 +191,7 @@ mpesa:
 # ─── Stripe ───────────────────────────────────────────────────────────────────
 stripe:
   secret-key: ${STRIPE_SECRET_KEY}
+  publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
   # Platform webhook — Dashboard → Webhooks → your endpoint → Signing secret.
   # Covers deposits (payment_intent.succeeded) and saved cards (setup_intent.succeeded).
   webhook-secret: ${STRIPE_WEBHOOK_SECRET}

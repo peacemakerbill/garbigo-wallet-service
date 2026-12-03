@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Garbigo card payment</title>
+<style>
+:root{--bg1:#e6fbf3;--bg2:#d2f3ea;--ink:#0b3b33;--muted:#4f7a71;--primary:#0fa47f;--secondary:#2bc4d9;--danger:#d64545;--ok:#12a15e;--card:#ffffff;--line:#c3e6db}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);background:linear-gradient(135deg,var(--bg1),var(--bg2));display:flex;align-items:center;justify-content:center;padding:20px;overflow-x:hidden}
+.wave{position:fixed;left:0;right:0;bottom:0;height:46vh;pointer-events:none}
+.wave path{animation:drift 9s ease-in-out infinite alternate}
+.wave path:nth-child(2){animation-duration:13s;animation-direction:alternate-reverse}
+@keyframes drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+main{position:relative;width:100%;max-width:440px;background:rgba(255,255,255,.86);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 18px 50px rgba(15,164,127,.18)}
+h1{margin:0 0 4px;font-size:22px}
+p.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+#card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+button{width:100%;margin-top:18px;padding:15px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
+#msg{margin-top:16px;font-size:14px;line-height:1.45;min-height:20px}
+#msg.err{color:var(--danger)}
+#msg.ok{color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+<svg class="wave" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+<path d="M-100,120 C150,60 350,180 600,120 S1050,60 1300,120 L1300,300 L-100,300 Z" fill="#0fa47f" fill-opacity=".16"/>
+<path d="M-100,170 C150,230 400,110 650,170 S1050,230 1300,170 L1300,300 L-100,300 Z" fill="#2bc4d9" fill-opacity=".18"/>
+</svg>
+<main>
+<h1>Pay by card</h1>
+<p class="sub">Your card details go straight to Stripe and never reach Garbigo.</p>
+<div id="card"></div>
+<button id="pay" disabled>Pay now</button>
+<div id="msg" role="status"></div>
+</main>
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+(function () {
+  var msg = document.getElementById('msg');
+  var button = document.getElementById('pay');
+  function say(text, kind) { msg.textContent = text; msg.className = kind || ''; }
+
+  var params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  var secret = params.get('cs');
+  if (!secret) { say('This payment link is missing its payment reference. Go back to Garbigo and start again.', 'err'); return; }
+
+  fetch('/payments/stripe/config')
+    .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+    .then(function (res) {
+      if (!res.ok || !res.body.data || !res.body.data.publishableKey) {
+        throw new Error(res.body.message || 'Card payments are not available right now.');
+      }
+      var stripe = Stripe(res.body.data.publishableKey);
+      var card = stripe.elements().create('card', { style: { base: { fontSize: '16px', color: '#0b3b33' } } });
+      card.mount('#card');
+      button.disabled = false;
+      button.addEventListener('click', function () {
+        button.disabled = true;
+        say('Processing your payment');
+        stripe.confirmCardPayment(secret, { payment_method: { card: card } }).then(function (result) {
+          if (result.error) {
+            say(result.error.message || 'The payment did not go through.', 'err');
+            button.disabled = false;
+            return;
+          }
+          var status = result.paymentIntent && result.paymentIntent.status;
+          if (status === 'succeeded') {
+            say('Payment received. Go back to Garbigo and tap I have paid.', 'ok');
+          } else {
+            say('Payment status: ' + status + '. Go back to Garbigo and tap I have paid in a moment.');
+          }
+        });
+      });
+    })
+    .catch(function (error) { say(error.message, 'err'); });
+})();
+</script>
+</body>
+</html>

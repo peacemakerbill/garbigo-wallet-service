@@ -21,6 +21,8 @@ public class StripeConfig {
     // AccountLinks, Transfers as needed).
     private String secretKey;
 
+    private String publishableKey;
+
     // whsec_... from Dashboard -> Developers -> Webhooks -> your endpoint ->
     // Signing secret. Used to verify the Stripe-Signature header on the
     // PLATFORM webhook (/payments/stripe/webhook — deposits, saved cards).
