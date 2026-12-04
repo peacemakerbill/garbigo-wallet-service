@@ -411,6 +411,12 @@
 			"description": "Stripe secret API key (sk_test_* for sandbox, sk_live_* for production). Found in the Stripe Dashboard under Developers → API keys."
 		},
 		{
+			"name": "stripe.publishable-key",
+			"type": "java.lang.String",
+			"description": "Stripe publishable API key (pk_test_* for sandbox, pk_live_* for production). Safe to hand to an app. Found in the Stripe Dashboard under Developers, API keys. Optional.",
+			"defaultValue": ""
+		},
+		{
 			"name": "stripe.webhook-secret",
 			"type": "java.lang.String",
 			"description": "Stripe platform webhook signing secret (whsec_*) — verifies /payments/stripe/webhook (deposits, saved cards). Found in Stripe Dashboard → Webhooks → your platform endpoint → Signing secret. Distinct from stripe.connect.webhook-secret below, which is a separate destination for events on connected accounts."
@@ -563,6 +569,12 @@
 			"type": "java.lang.String",
 			"description": "Frontend application URL used for CORS allowed-origins configuration.",
 			"defaultValue": "http://localhost:3000"
+		},
+		{
+			"name": "cors.allowed-origin-patterns",
+			"type": "java.lang.String",
+			"description": "Extra browser origins allowed by CORS, comma separated. Any localhost port is always allowed. Example: https://app.example.com",
+			"defaultValue": ""
 		},
 		{
 			"name": "notifications.b2b-recipients",
