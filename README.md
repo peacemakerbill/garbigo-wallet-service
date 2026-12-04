@@ -1,95 +1,150 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="Garbigo Wallet Service"/>
+  <img src="docs/assets/banner.svg" width="100%" alt="Garbigo Wallet Service: one USD wallet and five payment providers"/>
 </p>
 
-<p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=6DB33F&height=240&section=header&text=Garbigo%20Wallet%20Service&fontSize=52&fontColor=ffffff&fontAlignY=34&desc=Multi-provider%20digital%20wallet%20and%20payment%20orchestration%20microservice&descSize=18&descAlignY=58&animation=fadeIn" alt="Garbigo Wallet Service - multi-provider digital wallet and payment orchestration microservice banner" />
-</p>
+<div align="center">
 
-<h1 align="center">Garbigo Wallet Service: Multi-Provider Digital Wallet &amp; Payment Orchestration API</h1>
+[![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/21/)
+[![Spring Boot 4.x](https://img.shields.io/badge/Spring_Boot-4.x-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![MongoDB Spring Data](https://img.shields.io/badge/MongoDB-Spring_Data-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com)
+[![Redis Bucket4j](https://img.shields.io/badge/Redis-Bucket4j-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io)
+[![Maven build](https://img.shields.io/badge/Maven-build-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)](https://maven.apache.org)
 
-<p align="center">
-  <b>A production-minded Spring Boot 4 &amp; MongoDB microservice that unifies M-Pesa, Stripe, PayPal, Flutterwave, and NOWPayments behind a single, USD-denominated wallet API for the Garbigo fintech platform.</b>
-</p>
+![M-PESA Daraja](https://img.shields.io/badge/M--PESA-Daraja-00A651?style=flat-square)
+![Stripe Connect](https://img.shields.io/badge/Stripe-Connect-635BFF?style=flat-square&logo=stripe&logoColor=white)
+![PayPal Payouts](https://img.shields.io/badge/PayPal-Payouts-00457C?style=flat-square&logo=paypal&logoColor=white)
+![Flutterwave v4](https://img.shields.io/badge/Flutterwave-v4-F5A623?style=flat-square)
+![NOWPayments crypto](https://img.shields.io/badge/NOWPayments-crypto-00D4AA?style=flat-square)
+[![Postman collection](https://img.shields.io/badge/Postman-collection-FF6C37?style=flat-square&logo=postman&logoColor=white)](#console-and-postman)
+![Port 8084](https://img.shields.io/badge/Port-8084-D9962B?style=flat-square)
+[![Last commit](https://img.shields.io/github/last-commit/peacemakerbill/garbigo-wallet-service?style=flat-square&color=0C7A5B)](https://github.com/peacemakerbill/garbigo-wallet-service/commits/main)
+[![Issues](https://img.shields.io/github/issues/peacemakerbill/garbigo-wallet-service?style=flat-square&color=0C7A5B)](https://github.com/peacemakerbill/garbigo-wallet-service/issues)
+[![Stars](https://img.shields.io/github/stars/peacemakerbill/garbigo-wallet-service?style=flat-square&color=0C7A5B)](https://github.com/peacemakerbill/garbigo-wallet-service/stargazers)
 
-<p align="center">
-  <a href="https://github.com/peacemakerbill">
-    <img src="https://avatars.githubusercontent.com/u/262163756?v=4&s=200" width="110" height="110" alt="Bill Graham Peacemaker (peacemakerbill) GitHub profile picture" />
-  </a>
-  <br/>
-  <sub>Built by <a href="https://github.com/peacemakerbill"><b>Bill Graham Peacemaker</b></a> (<code>@peacemakerbill</code>) · Backend Developer &amp; API Support Engineer · Nairobi, Kenya</sub>
-</p>
+**[Quick start](#quick-start)** &nbsp;|&nbsp; **[Platform](#at-a-glance)** &nbsp;|&nbsp; **[Architecture](#architecture)** &nbsp;|&nbsp; **[Deposits](#how-deposits-work-all-providers)** &nbsp;|&nbsp; **[Disbursements](#how-disbursements-work-all-providers)** &nbsp;|&nbsp; **[API](#api-reference)** &nbsp;|&nbsp; **[Configuration](#configuration-reference)** &nbsp;|&nbsp; **[Troubleshooting](#troubleshooting)**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21" />
-  <img src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.1.1" />
-  <img src="https://img.shields.io/badge/Spring_Framework-7.0.9-6DB33F?style=for-the-badge&logo=spring&logoColor=white" alt="Spring Framework 7" />
-  <img src="https://img.shields.io/badge/MongoDB-Spring_Data-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB with Spring Data" />
-  <img src="https://img.shields.io/badge/Redis-Bucket4j-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis and Bucket4j" />
-  <img src="https://img.shields.io/badge/Maven-Build-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Apache Maven" />
-</p>
+</div>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/M--PESA-Daraja-00A651?style=for-the-badge" alt="M-Pesa Daraja" />
-  <img src="https://img.shields.io/badge/Stripe-Connect-635BFF?style=for-the-badge&logo=stripe&logoColor=white" alt="Stripe and Stripe Connect" />
-  <img src="https://img.shields.io/badge/PayPal-Payouts-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="PayPal Orders and Payouts" />
-  <img src="https://img.shields.io/badge/Flutterwave-v4-F5A623?style=for-the-badge" alt="Flutterwave v4" />
-  <img src="https://img.shields.io/badge/NOWPayments-Crypto-00D4AA?style=for-the-badge" alt="NOWPayments crypto" />
-</p>
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
 
-<p align="center">
-  <a href="https://github.com/peacemakerbill/premisave-wallet-service/stargazers"><img src="https://img.shields.io/github/stars/peacemakerbill/premisave-wallet-service?style=for-the-badge&logo=github" alt="GitHub stars" /></a>
-  <a href="https://github.com/peacemakerbill/premisave-wallet-service/network/members"><img src="https://img.shields.io/github/forks/peacemakerbill/premisave-wallet-service?style=for-the-badge&logo=github" alt="GitHub forks" /></a>
-  <a href="https://github.com/peacemakerbill/premisave-wallet-service/issues"><img src="https://img.shields.io/github/issues/peacemakerbill/premisave-wallet-service?style=for-the-badge" alt="Open issues" /></a>
-  <a href="https://github.com/peacemakerbill/premisave-wallet-service/commits"><img src="https://img.shields.io/github/last-commit/peacemakerbill/premisave-wallet-service?style=for-the-badge" alt="Last commit" /></a>
-  <img src="https://img.shields.io/github/repo-size/peacemakerbill/premisave-wallet-service?style=for-the-badge" alt="Repository size" />
-  <img src="https://img.shields.io/badge/License-Proprietary-red?style=for-the-badge" alt="Proprietary license" />
-  <img src="https://img.shields.io/badge/Made_in-Nairobi,_Kenya-000000?style=for-the-badge" alt="Made in Nairobi, Kenya" />
-</p>
+**Garbigo Wallet Service** is the money layer of the Garbigo smart waste platform. Every user has one wallet held in US dollars, whichever of five payment rails moved the money in or out. Clients top up with M-Pesa, cards, PayPal, Flutterwave or crypto, collectors are paid from the client's wallet when a job is done, and administrators see what moved, what the platform earned and what still needs follow up. It is a Spring Boot service on port **8084**.
 
-<p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#how-deposits-work-all-providers">How deposits work</a> ·
-  <a href="#how-disbursements-work-all-providers">How disbursements work</a> ·
-  <a href="#api-reference">API reference</a> ·
-  <a href="#configuration-reference">Configuration</a> ·
-  <a href="#troubleshooting">Troubleshooting</a>
-</p>
+> **Disclaimer.** This is an independent project and is not affiliated with or endorsed by Safaricom, Stripe, PayPal, Flutterwave or NOWPayments. M-PESA is a trademark of Safaricom PLC. Always follow each provider's current documentation for onboarding and go live.
 
-> **If this saves you time integrating multi-provider payments in Java, please star the repo.** It helps other Kenyan fintech developers find it.
+<img src="docs/assets/platform.svg" width="100%" alt="The Garbigo platform: the Flutter app talks to the auth, collection, messenger, wallet and C2B services. This service is highlighted."/>
 
-> **Disclaimer.** This is an independent, community-built project shared as a portfolio and reference implementation. It is not an official product of, and is not affiliated with or endorsed by, Safaricom, Stripe, PayPal, Flutterwave, or NOWPayments. M-PESA is a trademark of Safaricom PLC. Always follow each provider's own current documentation for onboarding and go-live requirements.
+<a id="at-a-glance"></a>
 
----
+## <img src="docs/assets/icons/target.svg" width="30" height="30" align="top" alt=""/> At a glance
 
-## Table of contents
+| | |
+|---|---|
+| **Service** | `garbigo-wallet-service` |
+| **Port** | `8084`. Console at `/console/`, Swagger UI through springdoc |
+| **Stack** | Java 21, Spring Boot 4.2, Spring Data MongoDB, Redis, Bucket4j rate limiting, springdoc OpenAPI, Thymeleaf emails |
+| **Data** | MongoDB for wallets, transactions and the ledger. Redis for cached exchange rates |
+| **Currency** | Balances are USD. Provider amounts are converted at the moment money moves, with a cached live rate |
+| **Identity** | Garbigo JWT for users, `X-Internal-Api-Key` for other services |
+| **Used by** | `garbigo-collection-service` pays collectors, `garbigo-c2b-hakiksha-service_m-pesa` syncs accounts, `garbigo_flutter_frontend` shows the wallet |
+| **Needs** | Auth service, MongoDB, Redis, and sandbox credentials for the providers you test |
 
-1. [What is this?](#what-is-this)
-2. [Features](#features)
-3. [Supported payment providers](#supported-payment-providers)
-4. [Architecture](#architecture)
-5. [How deposits work (all providers)](#how-deposits-work-all-providers)
-6. [How disbursements work (all providers)](#how-disbursements-work-all-providers)
-7. [Currency and ledger model](#currency-and-ledger-model)
-8. [Quick start](#quick-start)
-9. [Build and run](#build-and-run)
-10. [Configuration reference](#configuration-reference)
-11. [API reference](#api-reference)
-12. [Testing with Postman or curl](#testing-with-postman-or-curl)
-13. [Admin and financial reporting](#admin-and-financial-reporting)
-14. [Data model](#data-model)
-15. [Going live](#going-live)
-16. [Security notes](#security-notes)
-17. [Project structure](#project-structure)
-18. [Troubleshooting](#troubleshooting)
-19. [Roadmap ideas](#roadmap-ideas)
-20. [Contributing](#contributing)
-21. [Author](#author)
 
----
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
 
-## What is this?
+<a id="quick-start"></a>
+
+## <img src="docs/assets/icons/rocket.svg" width="30" height="30" align="top" alt=""/> Quick start
+
+<img src="docs/assets/quickstart.svg" width="100%" alt="Three steps: clone, configure, run"/>
+
+### Values that must match the rest of the platform
+
+| `.env` variable | Must equal | Why |
+|---|---|---|
+| `JWT_SECRET` | `JWT_SECRET` in `garbigo_auth-service` | Users call the wallet with the token the auth service signed |
+| `INTERNAL_API_KEY` | the same name in auth, collection and C2B | The collection service pays collectors through `POST /internal/transfer`, and C2B Hakikisha reads accounts from `GET /internal/accounts`. Both send this key |
+| `AUTH_SERVICE_URL` | the auth service address, `http://localhost:8080` | Names and emails of wallet owners come from there |
+
+Generate each secret once with `openssl rand -base64 32` and paste it everywhere.
+
+### Prerequisites
+
+- **Java 21**
+- **Maven 3.9+**
+- **MongoDB** running locally, in Docker, or on Atlas
+- **Redis** running locally or hosted
+- Sandbox/developer credentials for whichever payment providers you intend to test (M-Pesa Daraja, Stripe, PayPal, Flutterwave, NOWPayments)
+
+```bash
+# 1. Clone
+git clone https://github.com/peacemakerbill/garbigo-wallet-service.git
+cd garbigo-wallet-service
+
+# 2. Start MongoDB and Redis (skip if you already have them)
+docker run -d --name wallet-mongo -p 27017:27017 mongo:8
+docker run -d --name wallet-redis -p 6379:6379 redis:7
+
+# 3. Create your .env (see the next section), then run
+mvn spring-boot:run
+```
+
+Create a `.env` file next to `pom.xml`:
+
+```properties
+# Core
+MONGODB_URI=mongodb://localhost:27017/garbigo-wallet
+REDIS_HOST=localhost
+REDIS_PORT=6379
+JWT_SECRET=<a long, random secret shared with auth-service>
+INTERNAL_API_KEY=<a shared secret, identical across every Garbigo microservice>
+
+# Auth Service Integration
+AUTH_SERVICE_URL=http://localhost:8080
+
+# M-Pesa Daraja
+MPESA_CONSUMER_KEY=...
+MPESA_CONSUMER_SECRET=...
+MPESA_SHORTCODE=...
+MPESA_PASSKEY=...
+MPESA_CALLBACK_URL=...
+
+# Stripe / PayPal / Flutterwave / NOWPayments
+STRIPE_SECRET_KEY=...
+PAYPAL_CLIENT_ID=...
+FLUTTERWAVE_CLIENT_ID=...
+NOWPAYMENTS_API_KEY=...
+```
+
+> **Important:** write `.env` values without quotes and without trailing spaces. Provider callback URLs (`MPESA_CALLBACK_URL` and similar) must be real, publicly reachable HTTPS URLs even in sandbox testing  -  a tunnel such as ngrok or Cloudflare Tunnel works for local development.
+
+When the service is healthy you will see lines like:
+
+```
+Tomcat started on port 8084 (http) with context path '/'
+M-Pesa access token generated successfully: expiresInSeconds=3599
+Exchange rate refresh complete: 166 refreshed, 0 failed
+```
+
+### Build and run
+
+```bash
+# Compile and package an executable jar
+mvn clean package
+
+# Run it (environment variables or a .env in the working directory)
+java -jar target/garbigo-wallet-service-0.0.1-SNAPSHOT.jar
+```
+
+**Notes**
+
+- `.env` is loaded from the working directory. Real environment variables (Docker, Kubernetes, systemd) also work and take precedence over `.env`.
+- The service starts on **port 8084** by default (`server.port` in `application.yml`).
+
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="what-is-this"></a>
+
+## <img src="docs/assets/icons/info.svg" width="30" height="30" align="top" alt=""/> What is this?
 
 **Garbigo Wallet Service** is the financial backbone of the Garbigo platform: a Java Spring Boot microservice that gives every user one wallet, held in one currency (USD), regardless of which of five independent payment rails actually moved the money.
 
@@ -102,7 +157,11 @@ Each payment gateway has its own currency conventions, its own callback shape, i
 
 It was built for the Garbigo platform's own microservice ecosystem (alongside `auth-service` and the other Garbigo services), but the provider-integration boundary is isolated per service class, so adding a sixth payment rail does not require touching the wallet-crediting logic itself.
 
-## Features
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="features"></a>
+
+## <img src="docs/assets/icons/bolt.svg" width="30" height="30" align="top" alt=""/> Features
 
 | | |
 |---|---|
@@ -118,7 +177,11 @@ It was built for the Garbigo platform's own microservice ecosystem (alongside `a
 | **Rate limiting** | Token-bucket request throttling via Bucket4j. |
 | **OpenAPI 3 documentation** | Full API spec generation via springdoc-openapi. |
 
-## Supported payment providers
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="supported-payment-providers"></a>
+
+## <img src="docs/assets/icons/card.svg" width="30" height="30" align="top" alt=""/> Supported payment providers
 
 | Provider | Deposits | Disbursements | Notes |
 |---|:---:|:---:|---|
@@ -128,29 +191,37 @@ It was built for the Garbigo platform's own microservice ecosystem (alongside `a
 | **Flutterwave (v4)** | Yes | Yes | Charges and Transfers |
 | **NOWPayments** | Yes | Yes | Cryptocurrency deposits and payouts |
 
-## Architecture
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="architecture"></a>
+
+## <img src="docs/assets/icons/layers.svg" width="30" height="30" align="top" alt=""/> Architecture
 
 ```
 ┌──────────────┐      JWT       ┌────────────────────────┐
-│   End User   │ ─────────────► │                        │
+│   End User   │ ───────────── │                        │
 └──────────────┘                │                        │      ┌─────────────┐
-                                 │   Garbigo Wallet     │ ───► │  M-Pesa     │
-┌──────────────┐  X-Internal-Api-Key     │      Service            │ ───► │  Stripe     │
-│ auth-service │ ◄────────────► │  (this repository)     │ ───► │  PayPal     │
-├──────────────┤                │                        │ ───► │ Flutterwave │
-│property-serv.│ ◄────────────► │  MongoDB <-> Redis     │ ───► │ NOWPayments │
+                                 │   Garbigo Wallet     │ ─── │  M-Pesa     │
+┌──────────────┐  X-Internal-Api-Key     │      Service            │ ─── │  Stripe     │
+│ auth-service │ ──────────── │  (this repository)     │ ─── │  PayPal     │
+├──────────────┤                │                        │ ─── │ Flutterwave │
+│property-serv.│ ──────────── │  MongoDB <-> Redis     │ ─── │ NOWPayments │
 ├──────────────┤                │                        │      └─────────────┘
-│c2b-hakikisha │ ─── reads ───► │  /internal/accounts    │
+│c2b-hakikisha │ ─── reads ─── │  /internal/accounts    │
 └──────────────┘                └────────────────────────┘
 ```
 
 **Design choices**
 
 - **One wallet-crediting/debiting path, five thin provider integrations.** Every provider's own service class is responsible only for translating that provider's own initiation call and webhook payload into the same shared, currency-converted deposit/disbursement pipeline.
-- **The webhook is the source of truth, never the initiation response.** A provider's initiation call only ever returns a pending reference — the wallet is only credited or the disbursement only finalized once a signed webhook confirms the outcome.
+- **The webhook is the source of truth, never the initiation response.** A provider's initiation call only ever returns a pending reference  -  the wallet is only credited or the disbursement only finalized once a signed webhook confirms the outcome.
 - **Sibling services never call payment providers directly.** `auth-service` and the other Garbigo services reach payment functionality only through this service's `/internal/**` API, keyed by a shared internal API key.
 
-## How deposits work (all providers)
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="how-deposits-work-all-providers"></a>
+
+## <img src="docs/assets/icons/arrow-down.svg" width="30" height="30" align="top" alt=""/> How deposits work (all providers)
 
 ```mermaid
 sequenceDiagram
@@ -183,7 +254,11 @@ This single shape covers M-Pesa STK Push, Stripe PaymentIntents, PayPal Orders, 
 | Flutterwave | Charge creation | `charge.completed` webhook | HMAC-SHA256 over the raw body |
 | NOWPayments | Payment creation | IPN callback with `payment_id` | HMAC-SHA512 over the sorted JSON body |
 
-## How disbursements work (all providers)
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="how-disbursements-work-all-providers"></a>
+
+## <img src="docs/assets/icons/arrow-up.svg" width="30" height="30" align="top" alt=""/> How disbursements work (all providers)
 
 ```mermaid
 sequenceDiagram
@@ -236,89 +311,22 @@ sequenceDiagram
     S-->>SAF: accountName
 ```
 
-## Currency and ledger model
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="currency-and-ledger-model"></a>
+
+## <img src="docs/assets/icons/receipt.svg" width="30" height="30" align="top" alt=""/> Currency and ledger model
 
 - **USD is the only currency a `Wallet` document ever stores.** Conversion happens once, at the point money enters or leaves the system, using the exchange rate in effect at that moment. Admin reporting never has to reconcile mixed-currency totals.
-- **Exchange rates** are sourced from the [Frankfurter API](https://www.frankfurter.app/) (ECB reference rates), refreshed on a schedule, and cached in Redis (fast path) and MongoDB (durable fallback and historical record) — 160+ pairs tracked.
-- **Every revenue-generating operation** — gateway disbursement commissions, internal transfer commissions, and direct payment revenue — is recorded as a `CompanyLedgerEntry`, always normalized to USD, powering the admin financial reports.
+- **Exchange rates** are sourced from the [Frankfurter API](https://www.frankfurter.app/) (ECB reference rates), refreshed on a schedule, and cached in Redis (fast path) and MongoDB (durable fallback and historical record)  -  160+ pairs tracked.
+- **Every revenue-generating operation**  -  gateway disbursement commissions, internal transfer commissions, and direct payment revenue  -  is recorded as a `CompanyLedgerEntry`, always normalized to USD, powering the admin financial reports.
 - **Idempotency**: every deposit, disbursement, transfer, and payment carries a `reference`, either caller-supplied or an auto-generated UUID, checked before any money movement happens.
 
-## Quick start
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
 
-### Prerequisites
+<a id="configuration-reference"></a>
 
-- **Java 21**
-- **Maven 3.9+**
-- **MongoDB** running locally, in Docker, or on Atlas
-- **Redis** running locally or hosted
-- Sandbox/developer credentials for whichever payment providers you intend to test (M-Pesa Daraja, Stripe, PayPal, Flutterwave, NOWPayments)
-
-```bash
-# 1. Clone
-git clone https://github.com/peacemakerbill/premisave-wallet-service.git
-cd garbigo-wallet-service
-
-# 2. Start MongoDB and Redis (skip if you already have them)
-docker run -d --name wallet-mongo -p 27017:27017 mongo:8
-docker run -d --name wallet-redis -p 6379:6379 redis:7
-
-# 3. Create your .env (see the next section), then run
-mvn spring-boot:run
-```
-
-Create a `.env` file next to `pom.xml`:
-
-```properties
-# Core
-MONGODB_URI=mongodb://localhost:27017/garbigo-wallet
-REDIS_HOST=localhost
-REDIS_PORT=6379
-JWT_SECRET=<a long, random secret shared with auth-service>
-INTERNAL_API_KEY=<a shared secret, identical across every Garbigo microservice>
-
-# Auth Service Integration
-AUTH_SERVICE_URL=http://localhost:8080
-
-# M-Pesa Daraja
-MPESA_CONSUMER_KEY=...
-MPESA_CONSUMER_SECRET=...
-MPESA_SHORTCODE=...
-MPESA_PASSKEY=...
-MPESA_CALLBACK_URL=...
-
-# Stripe / PayPal / Flutterwave / NOWPayments
-STRIPE_SECRET_KEY=...
-PAYPAL_CLIENT_ID=...
-FLUTTERWAVE_CLIENT_ID=...
-NOWPAYMENTS_API_KEY=...
-```
-
-> **Important:** write `.env` values without quotes and without trailing spaces. Provider callback URLs (`MPESA_CALLBACK_URL` and similar) must be real, publicly reachable HTTPS URLs even in sandbox testing — a tunnel such as ngrok or Cloudflare Tunnel works for local development.
-
-When the service is healthy you will see lines like:
-
-```
-Tomcat started on port 8084 (http) with context path '/'
-M-Pesa access token generated successfully: expiresInSeconds=3599
-Exchange rate refresh complete: 166 refreshed, 0 failed
-```
-
-## Build and run
-
-```bash
-# Compile and package an executable jar
-mvn clean package
-
-# Run it (environment variables or a .env in the working directory)
-java -jar target/garbigo-wallet-service-0.0.1-SNAPSHOT.jar
-```
-
-**Notes**
-
-- `.env` is loaded from the working directory. Real environment variables (Docker, Kubernetes, systemd) also work and take precedence over `.env`.
-- The service starts on **port 8084** by default (`server.port` in `application.yml`).
-
-## Configuration reference
+## <img src="docs/assets/icons/sliders.svg" width="30" height="30" align="top" alt=""/> Configuration reference
 
 Every setting lives in `src/main/resources/application.yml` and can be overridden by an environment variable or `.env`.
 
@@ -351,7 +359,11 @@ Every setting lives in `src/main/resources/application.yml` and can be overridde
 
 The service **refuses to start** if `INTERNAL_API_KEY` is missing, by design.
 
-## API reference
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="api-reference"></a>
+
+## <img src="docs/assets/icons/code.svg" width="30" height="30" align="top" alt=""/> API reference
 
 Base URL (local): `http://localhost:8084`
 
@@ -415,7 +427,7 @@ Request:
 }
 ```
 
-Response shape is identical to `/payments/deduct` above — both endpoints share the same underlying processing method.
+Response shape is identical to `/payments/deduct` above  -  both endpoints share the same underlying processing method.
 
 ### `POST /wallet/transfer`: wallet-to-wallet transfer
 
@@ -442,7 +454,11 @@ Request:
 
 Returns, per account: `userId`, `accountNumber`, `fullName`, `frozen`, `mpesaPhoneNumber`, `pochiPhoneNumber`, `paypalEmail`, `paypalConnectedEmail`, `stripeConnected`, `stripePayoutsEnabled`, `flutterwavePaymentMethodNetwork`, `flutterwavePaymentMethodPhone`, `createdAt`. Consumed by the sibling C2B Hakikisha service to keep its own M-Pesa/Pochi lookup table in sync.
 
-## Testing with Postman or curl
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="testing-with-postman-or-curl"></a>
+
+## <img src="docs/assets/icons/flask.svg" width="30" height="30" align="top" alt=""/> Testing with Postman or curl
 
 ```bash
 BASE=http://localhost:8084
@@ -466,7 +482,11 @@ curl -s -H "X-Internal-Api-Key: $INTERNAL_API_KEY" "$BASE/internal/accounts?page
 
 **Collection variables worth saving in Postman:** `base_url_wallet`, `internal_api_key`, `jwt_token`, `test_user_id`, `test_recipient_email`.
 
-## Admin and financial reporting
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="admin-and-financial-reporting"></a>
+
+## <img src="docs/assets/icons/gear.svg" width="30" height="30" align="top" alt=""/> Admin and financial reporting
 
 Beyond the core wallet API, the service exposes a dedicated admin surface (role-gated: `ADMIN`, `FINANCE`, `OPERATIONS`):
 
@@ -480,7 +500,11 @@ Beyond the core wallet API, the service exposes a dedicated admin surface (role-
 
 Every figure is normalized to USD, even where the underlying stored records span multiple provider currencies or predate a currency-handling fix.
 
-## Data model
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="data-model"></a>
+
+## <img src="docs/assets/icons/database.svg" width="30" height="30" align="top" alt=""/> Data model
 
 The `Wallet` document (one per user) carries the fields most integration partners need:
 
@@ -490,28 +514,40 @@ The `Wallet` document (one per user) carries the fields most integration partner
 | `balance` / `currency` | Always USD. |
 | `frozen` | A frozen wallet cannot send or receive money. |
 | `mpesaPhoneNumber` / `pochiPhoneNumber` | Linked M-Pesa numbers, kept as two genuinely distinct fields. |
-| `paypalEmail` / `paypalConnectedEmail` | Manually-entered payout email versus PayPal-vault-confirmed email — deliberately distinct. |
+| `paypalEmail` / `paypalConnectedEmail` | Manually-entered payout email versus PayPal-vault-confirmed email  -  deliberately distinct. |
 | `stripeConnectedAccountId` / `stripePayoutsEnabled` | Stripe Connect linkage and payout eligibility. |
 | `flutterwavePaymentMethodNetwork` / `flutterwavePaymentMethodPhone` | Saved Flutterwave mobile-money payment method. |
 
-## Going live
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="going-live"></a>
+
+## <img src="docs/assets/icons/rocket.svg" width="30" height="30" align="top" alt=""/> Going live
 
 1. **Expose the service over HTTPS.** Every provider's webhook/callback URL must be a real, publicly reachable HTTPS endpoint.
 2. **Register each provider's webhook destination** against this service's `/payments/**` callback paths (see [Architecture](#architecture)).
 3. **Set strong secrets** for `JWT_SECRET` and `INTERNAL_API_KEY`, identical across every Garbigo service that needs them, kept outside git.
-4. **Confirm every provider's sandbox flow end-to-end** before flipping to production credentials — a deposit, a disbursement, and their respective webhook deliveries.
+4. **Confirm every provider's sandbox flow end-to-end** before flipping to production credentials  -  a deposit, a disbursement, and their respective webhook deliveries.
 5. **Restrict `/admin/**` and `/internal/**`** at the network layer where possible, in addition to their existing role/API-key checks.
 
-## Security notes
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="security-notes"></a>
+
+## <img src="docs/assets/icons/shield.svg" width="30" height="30" align="top" alt=""/> Security notes
 
 - **JWT authentication** for all end-user-facing endpoints, validated against the platform's shared secret.
 - **Internal API key authentication** (`X-Internal-Api-Key`) for service-to-service calls, kept entirely separate from user JWTs so the two trust boundaries never mix.
-- **Webhook signature verification** on every payment provider callback — HMAC-SHA256 (Flutterwave), HMAC-SHA512 (NOWPayments), PayPal's Verify Webhook Signature API, and Safaricom's IP-allowlisted ResultURL model — before any transaction is trusted.
+- **Webhook signature verification** on every payment provider callback  -  HMAC-SHA256 (Flutterwave), HMAC-SHA512 (NOWPayments), PayPal's Verify Webhook Signature API, and Safaricom's IP-allowlisted ResultURL model  -  before any transaction is trusted.
 - **Role-based access control** on admin/finance endpoints (`ADMIN`, `FINANCE`, `OPERATIONS`).
 - **Rate limiting** via a token-bucket algorithm to guard against abuse.
-- **Stateless sessions** — no server-side session state, fully horizontally scalable.
+- **Stateless sessions**  -  no server-side session state, fully horizontally scalable.
 
-## Project structure
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="project-structure"></a>
+
+## <img src="docs/assets/icons/folder.svg" width="30" height="30" align="top" alt=""/> Project structure
 
 ```
 garbigo-wallet-service/
@@ -529,18 +565,44 @@ garbigo-wallet-service/
 └── pom.xml
 ```
 
-## Troubleshooting
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="console-and-postman"></a>
+
+## <img src="docs/assets/icons/terminal.svg" width="30" height="30" align="top" alt=""/> Console and Postman
+
+**Console.** Start the service and open <http://localhost:8084/console/>. It is one static page with ten themes, a live health check, an endpoint explorer built from this service's controllers and panels for the common tasks. The console covers balances, deposits, disbursements, transfers, the ledger, gateway balances and reconciliation. Stripe card deposits open the hosted page under `/pay/`. It also simulates the wallet screen of the Flutter app. A standalone copy in `test-client/wallet-console.html` opens without the service running.
+
+**Postman.** Import both files from [`postman/`](postman/): `garbigo-wallet-service.postman_collection.json` and `garbigo-wallet-local.postman_environment.json`. Fill in the blank credentials in the environment. They are blank on purpose and must never be committed.
+
+**CORS.** Browser calls from any `localhost` or `127.0.0.1` port are accepted, which covers `flutter run -d web-server` and the console. Add other origins with `CORS_ALLOWED_ORIGINS` (comma separated).
+
+**Ports used locally.**
+
+| Service | Port |
+|---|---|
+| Auth | 8080 |
+| Collection | 8081 |
+| Messenger | 8082 |
+| Wallet | 8084 |
+| C2B Hakikisha | 8090 |
+
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="troubleshooting"></a>
+
+## <img src="docs/assets/icons/bug.svg" width="30" height="30" align="top" alt=""/> Troubleshooting
 
 <details>
 <summary><b>A provider's callback silently gets no response, with zero application logs</b></summary>
 
-Check that the exact callback path is registered in all three places every provider path must appear: `SecurityConfig`'s `permitAll()` matcher lists, `WebConfig`'s rate-limiter exclude list, and `CallbackRequestLoggingFilter.CALLBACK_PATHS`. Missing any one of these produces exactly this failure mode — invisible everywhere except the provider's own retry logs.
+Check that the exact callback path is registered in all three places every provider path must appear: `SecurityConfig`'s `permitAll()` matcher lists, `WebConfig`'s rate-limiter exclude list, and `CallbackRequestLoggingFilter.CALLBACK_PATHS`. Missing any one of these produces exactly this failure mode  -  invisible everywhere except the provider's own retry logs.
 </details>
 
 <details>
 <summary><b>M-Pesa token generation keeps failing at startup</b></summary>
 
-Check for `SocketTimeoutException` in the logs — this usually means the Daraja OAuth endpoint is unreachable, not a code bug. The cached token (if one already exists) is still used for real API calls until it actually expires; only the proactive background refresh is affected in the meantime.
+Check for `SocketTimeoutException` in the logs  -  this usually means the Daraja OAuth endpoint is unreachable, not a code bug. The cached token (if one already exists) is still used for real API calls until it actually expires; only the proactive background refresh is affected in the meantime.
 </details>
 
 <details>
@@ -555,78 +617,44 @@ Confirm the provider's webhook destination is actually configured on their dashb
 Check `EXCHANGE_RATE_REFRESH_INTERVAL_MS` and the scheduled job's own logs (`Exchange rate refresh complete: N refreshed, M failed`). Rates are refreshed proactively for every previously-used currency pair, not fetched cold on the request path.
 </details>
 
-## Roadmap ideas
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
+
+<a id="roadmap-ideas"></a>
+
+## <img src="docs/assets/icons/compass.svg" width="30" height="30" align="top" alt=""/> Roadmap ideas
 
 Real, currently-known gaps and follow-ups, not commitments:
 
 - [ ] NOWPayments payout IP whitelisting (blocked upstream by a broken reCAPTCHA on their dashboard)
-- [ ] PayPal Payouts webhook destination not yet configured in the PayPal dashboard — payouts currently rely on manual reconciliation
+- [ ] PayPal Payouts webhook destination not yet configured in the PayPal dashboard  -  payouts currently rely on manual reconciliation
 - [ ] Stripe EUR deposits are labeled EUR but not yet actually converted before crediting the USD wallet
 - [ ] Flutterwave disbursements still record native currency rather than USD, so same-day cross-provider admin totals can be mixed
-- [ ] All-time system summary currently fetches every record rather than using an aggregation pipeline — fine at current volume, worth revisiting as it grows
+- [ ] All-time system summary currently fetches every record rather than using an aggregation pipeline  -  fine at current volume, worth revisiting as it grows
 - [ ] Shared token store (for example Redis) for horizontally-scaled M-Pesa token management
 - [ ] Automated end-to-end test coverage for every disbursement channel and webhook path
 
-## Contributing
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
 
-This is a proprietary service for the Garbigo platform. If you have been granted access to contribute:
+<a id="contributing"></a>
 
-1. Fork the repository and create a branch: `git checkout -b feature/my-improvement`
-2. Make your change and keep the code style consistent.
-3. Commit with a clear message and open a pull request describing what and why.
+## <img src="docs/assets/icons/git.svg" width="30" height="30" align="top" alt=""/> Contributing
 
-Found a bug or have a payment-integration question? [Open an issue](https://github.com/peacemakerbill/premisave-wallet-service/issues).
+1. Fork the repository and create a branch: `git checkout -b feature/short-name`.
+2. Make the change and keep it small and focused. Match the style of the code around it.
+3. Build before you push. For the Java services run `./mvnw -q -DskipTests compile`; for the Flutter app run `flutter analyze`.
+4. Write a commit message that says what changed and why, in the imperative: `Add route optimisation to collector trips`.
+5. Open a pull request against `main` and describe how you tested it.
 
-## Author
+Never commit secrets. Keep keys in `.env` files that are ignored by git, and share only the `.env.example` template.
 
-<table>
-  <tr>
-    <td align="center" width="180">
-      <a href="https://github.com/peacemakerbill">
-        <img src="https://avatars.githubusercontent.com/u/262163756?v=4&s=160" width="120" height="120" alt="Bill Graham Peacemaker, GitHub @peacemakerbill" /><br/>
-        <sub><b>Bill Graham Peacemaker</b></sub>
-      </a>
-    </td>
-    <td>
-      <b>Backend Developer &amp; API Support Engineer at Safaricom PLC</b><br/>
-      Nairobi, Kenya<br/><br/>
-      Enterprise systems developer and API integration specialist, working across backend microservices (Java/Spring Boot), Flutter frontends, and DevOps — with deep, hands-on production and personal-project experience in Safaricom's M-Pesa Daraja APIs, the same integration this repository is built around.<br/><br/>
-      <a href="https://github.com/peacemakerbill"><img src="https://img.shields.io/badge/GitHub-@peacemakerbill-181717?style=for-the-badge&logo=github" alt="GitHub @peacemakerbill" /></a>
-      <a href="https://github.com/peacemakerbill?tab=followers"><img src="https://img.shields.io/github/followers/peacemakerbill?style=for-the-badge&logo=github&label=Followers" alt="GitHub followers" /></a>
-      <br/><br/>
-      More from me: <a href="https://github.com/peacemakerbill/premisave-c2b-hakikisha-service-m-pesa">premisave-c2b-hakikisha-service-m-pesa</a> ·
-      <a href="https://github.com/peacemakerbill/premisave_auth_service">premisave_auth_service</a> ·
-      <a href="https://github.com/peacemakerbill/premisave_flutter_frontend">premisave_flutter_frontend</a> ·
-      <a href="https://github.com/peacemakerbill?tab=repositories">all repositories</a>
-    </td>
-  </tr>
-</table>
+<img src="docs/assets/divider.svg" width="100%" alt=""/>
 
-### Star history
+<a id="author"></a>
 
-<a href="https://star-history.com/#peacemakerbill/premisave-wallet-service&Date">
-  <img src="https://api.star-history.com/svg?repos=peacemakerbill/premisave-wallet-service&type=Date" alt="Star history chart for garbigo-wallet-service" width="600" />
-</a>
+## <img src="docs/assets/icons/user.svg" width="30" height="30" align="top" alt=""/> Author
 
----
+**Bill Graham Peacemaker**, Nairobi, Kenya. Backend and mobile engineer building the Garbigo smart waste platform.
 
-<details>
-<summary>Search keywords</summary>
+[![GitHub](https://img.shields.io/badge/GitHub-peacemakerbill-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/peacemakerbill)
 
-Spring Boot microservice · Java fintech backend · digital wallet API Java · multi-currency wallet system · payment gateway orchestration · payment reconciliation system · wallet-as-a-service · M-Pesa Daraja API integration Java · Safaricom Daraja Spring Boot · M-Pesa STK Push Java · M-Pesa B2C API · M-Pesa B2Pochi · M-Pesa Hakikisha · mobile money API Kenya · Stripe Java integration · Stripe Connect payouts · PayPal API Java · PayPal Payouts API · Flutterwave API v4 Java · NOWPayments crypto payments API · cryptocurrency payment gateway Java · MongoDB Spring Boot microservice · Redis rate limiting Bucket4j · JWT authentication Spring Security 7 · microservice architecture Java · webhook signature verification · idempotent payment processing · fintech backend Kenya · East Africa payments infrastructure · Garbigo · financial ledger accounting system · commission tracking system · admin financial reporting Spring Boot
-
-</details>
-
-<p align="center">
-  <sub>Made in Nairobi, Kenya · <a href="https://github.com/peacemakerbill">@peacemakerbill</a></sub>
-</p>
-
-## Console, Postman and local wiring
-
-**Console.** Start the service and open <http://localhost:8084/console/>. It is a single static page (no build step, nothing to install) with ten themes, a live health check, an endpoint explorer built from this service's controllers and panels for the common tasks. The console covers balances, deposits, disbursements, transfers, ledger, gateway balances and reconciliation. Stripe card deposits open the hosted page under `/pay/`. The page also simulates the wallet screen of the Flutter app, and a standalone copy is in `test-client/wallet-console.html` for opening it without the service running.
-
-**Postman.** Import both files from [`postman/`](postman/): `garbigo-wallet-service.postman_collection.json` and `garbigo-wallet-local.postman_environment.json`. Fill in the blank credentials in the environment (they are blank on purpose and must never be committed).
-
-**CORS.** The service accepts browser calls from any `localhost` or `127.0.0.1` port, which covers `flutter run -d web-server` and the console. Add other origins with `CORS_ALLOWED_ORIGINS` (comma separated).
-
-**Ports used locally.** auth 8080, collection 8081, wallet 8084, C2B 8090.
+Questions, bug reports and ideas are welcome as [issues](https://github.com/peacemakerbill/garbigo-wallet-service/issues).

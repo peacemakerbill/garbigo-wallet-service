@@ -1,17 +1,21 @@
 package com.garbigo.wallet.service;
 
+import com.garbigo.wallet.util.EmailAssets;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
@@ -63,13 +67,21 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
 
+    @Value("${app.url:http://localhost:3000}")
+    private String appUrl;
+
+    @Value("${app.support-email:support@garbigo.com}")
+    private String supportEmail;
+
     private static final String TEMPLATE_PATH = "templates/email/";
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm a");
 
-    /** Matches every existing detail row's exact styling in every template — see class javadoc on {{extraRows}}. */
+    /** The same look as the fixed detail rows in every template, see {{extraRows}}. */
     private static final String ROW_HTML =
-            "<tr><td style=\"padding: 10px 0; color:#6b7280; border-bottom: 1px solid #F0F1F3;\">%s</td>"
-                    + "<td style=\"padding: 10px 0; color:#1a1a1a; font-weight:600; text-align:right; border-bottom: 1px solid #F0F1F3;\">%s</td></tr>";
+            "<tr><td style=\"padding:12px 18px; width:38%%; font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; "
+                    + "letter-spacing:0.4px; text-transform:uppercase; color:#6b7a72; font-weight:600; vertical-align:top; border-top:1px solid #e6ede8;\">%s</td>"
+                    + "<td style=\"padding:12px 18px; font-family:'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:1.5; "
+                    + "color:#14231c; font-weight:600; border-top:1px solid #e6ede8; word-break:break-word;\">%s</td></tr>";
 
     /**
      * Optional extra detail rows for a deposit confirmation — bundled
@@ -270,19 +282,27 @@ public class EmailService {
         // it consistently rather than relying on each call site to
         // remember to pass one.
         vars.put("timestamp", LocalDateTime.now().format(TIMESTAMP_FORMAT));
+        vars.putIfAbsent("appUrl", appUrl);
+        vars.putIfAbsent("supportEmail", supportEmail);
+        vars.put("year", String.valueOf(Year.now().getValue()));
 
         try {
             String html = loadTemplate(templateFile);
             for (Map.Entry<String, String> entry : vars.entrySet()) {
                 String value = entry.getValue() != null ? entry.getValue() : "";
+                // extraRows is HTML built by rows(), which escapes its own values. Everything else is plain text.
+                if (!"extraRows".equals(entry.getKey())) {
+                    value = HtmlUtils.htmlEscape(value);
+                }
                 html = html.replace("{{" + entry.getKey() + "}}", value);
             }
 
             MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setTo(toEmail);
             helper.setSubject(subject);
             helper.setText(html, true);
+            EmailAssets.attach(helper, html);
 
             mailSender.send(message);
             log.info("Email sent: subject='{}' to={}", subject, toEmail);
@@ -314,6 +334,6 @@ public class EmailService {
         if (value == null || value.isBlank()) {
             return "";
         }
-        return String.format(ROW_HTML, label, value);
+        return String.format(ROW_HTML, HtmlUtils.htmlEscape(label), HtmlUtils.htmlEscape(value));
     }
 }
