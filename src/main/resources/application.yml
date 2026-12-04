@@ -177,6 +177,15 @@ mpesa:
     # ── B2B Hakikisha (Query Org Info) ──
     # No dedicated config block — see MpesaConfig.queryOrgInfoUrl(), derived from baseUrl().
 
+    # ── B2C Hakikisha (name registered on a phone number) ──
+    # Uses the same OAuth token as the other calls. Leave the shortcode empty to use the B2C shortcode.
+    # https://developer.safaricom.co.ke/apis/B2CHakikisha
+    b2c-hakikisha:
+      shortcode: ${MPESA_B2C_HAKIKISHA_SHORTCODE:}
+      max-checks-per-hour: ${MPESA_B2C_HAKIKISHA_MAX_PER_HOUR:20}
+      # A found name is kept this long so a repeat check does not ask Safaricom again. 0 keeps nothing.
+      keep-minutes: ${MPESA_B2C_HAKIKISHA_KEEP_MINUTES:10}
+
     # ── Pull Transactions API (C2B reconciliation) ──
     pull-transactions:
       shortcode: ${MPESA_PULL_SHORTCODE}

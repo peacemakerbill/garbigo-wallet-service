@@ -10,6 +10,7 @@ import com.garbigo.wallet.dto.MpesaB2BResponse;
 import com.garbigo.wallet.dto.MpesaB2CResponse;
 import com.garbigo.wallet.dto.MpesaReversalRequest;
 import com.garbigo.wallet.dto.MpesaStkPushRequest;
+import com.garbigo.wallet.dto.PhoneOwnerResponse;
 import com.garbigo.wallet.dto.PullTransactionRecord;
 import com.garbigo.wallet.dto.PullTransactionResponse;
 import com.garbigo.wallet.dto.QueryOrgInfoRequest;
@@ -482,6 +483,80 @@ public class MpesaService {
             return new QueryOrgInfoResponse(false, null, null,
                     "Query Org Info failed: " + e.getMessage(), null, null, null, null);
         }
+    }
+
+    // ─── B2C Hakikisha (name registered on a phone number) ───────────────────
+
+    /**
+     * Asks Safaricom for the name registered on [phone]. The request and answer are shaped as the B2C Hakikisha documentation
+     * describes: a header with the request id and timestamp, and a body with the msisdn and shortcode. The answer is 200 with
+     * the names (middle and last partly hidden), or 400 with a message such as "The customer does not exist."
+     */
+    public PhoneOwnerResponse lookupPhoneOwner(String phone) {
+        String msisdn = normalizePhone(phone);
+        String shortcode = config.b2cHakikishaShortcode();
+        if (shortcode == null) {
+            return new PhoneOwnerResponse(false, msisdn, null, null, null, null,
+                    "The name check is not set up yet. An administrator needs to set the M-Pesa shortcode.");
+        }
+
+        Map<String, Object> header = new LinkedHashMap<>();
+        header.put("requestID", UUID.randomUUID().toString());
+        header.put("timestamp", String.valueOf(System.currentTimeMillis() / 1000));
+        Map<String, Object> inner = new LinkedHashMap<>();
+        inner.put("msisdn", msisdn);
+        inner.put("shortcode", shortcode);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("header", header);
+        body.put("body", inner);
+
+        try {
+            String respBody = post(config.b2cHakikishaUrl(), getAccessToken(), body);
+            JsonNode node = objectMapper.readTree(respBody);
+
+            // Gateway level refusals (for example 401.001 invalid access token) come without the header and body wrapper.
+            String gatewayMessage = node.path("errorMessage").asString("");
+            if (!gatewayMessage.isBlank()) {
+                log.warn("B2C Hakikisha refused by the gateway: {}", gatewayMessage);
+                return new PhoneOwnerResponse(false, msisdn, null, null, null, null,
+                        "The name check could not be completed right now. Try again in a moment.");
+            }
+
+            String status = node.path("header").path("status").asString("");
+            JsonNode answer = node.path("body");
+            if ("200".equals(status)) {
+                String first = answer.path("firstName").asString("").trim();
+                String middle = answer.path("middleName").asString("").trim();
+                String last = answer.path("lastName").asString("").trim();
+                String display = java.util.stream.Stream.of(first, middle, last)
+                        .filter(n -> !n.isBlank())
+                        .collect(java.util.stream.Collectors.joining(" "));
+                if (display.isBlank()) {
+                    return new PhoneOwnerResponse(false, msisdn, null, null, null, null,
+                            "Safaricom did not return a name for this number.");
+                }
+                return new PhoneOwnerResponse(true, msisdn, first, middle, last, display,
+                        "Name found. Safaricom hides part of the name to protect the owner's privacy.");
+            }
+
+            String reason = answer.path("message").asString(node.path("header").path("message").asString(""));
+            log.info("B2C Hakikisha found no name for {}: status={} reason={}", maskPhone(msisdn), status, reason);
+            String lower = reason.toLowerCase();
+            String friendly = lower.contains("not exist")
+                    ? "No M-Pesa customer was found for this number. Check it and try again."
+                    : lower.contains("invalid phone")
+                    ? "This does not look like a valid M-Pesa number."
+                    : "The name for this number could not be confirmed.";
+            return new PhoneOwnerResponse(false, msisdn, null, null, null, null, friendly);
+        } catch (Exception e) {
+            log.error("B2C Hakikisha lookup failed for {}", maskPhone(msisdn), e);
+            return new PhoneOwnerResponse(false, msisdn, null, null, null, null,
+                    "The name check could not be completed right now. Try again in a moment.");
+        }
+    }
+
+    private static String maskPhone(String msisdn) {
+        return msisdn == null || msisdn.length() < 7 ? "******" : msisdn.substring(0, 5) + "****" + msisdn.substring(msisdn.length() - 2);
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
