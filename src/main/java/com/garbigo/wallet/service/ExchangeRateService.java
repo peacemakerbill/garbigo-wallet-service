@@ -161,14 +161,19 @@ public class ExchangeRateService {
         Map<String, BigDecimal> rates = fxRateService.getAllRates(validatedBase);
 
         List<ExchangeRateEntry> entries = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
         for (Map.Entry<String, BigDecimal> entry : rates.entrySet()) {
             String quote = entry.getKey().toUpperCase();
             if (!CURRENCY_CODE_PATTERN.matcher(quote).matches()) {
-                log.warn("Ignored '{}' in the Frankfurter rates for {} because it is not a valid 3-letter currency code",
-                        entry.getKey(), validatedBase);
+                skipped.add(entry.getKey());
                 continue;
             }
             entries.add(new ExchangeRateEntry(validatedBase, quote, entry.getValue()));
+        }
+        if (!skipped.isEmpty()) {
+            // Frankfurter also lists crypto assets such as AAVE or USDT. They are not 3-letter currencies, so they are
+            // left out. One quiet line instead of one warning each, every refresh.
+            log.debug("Left out {} Frankfurter code(s) that are not 3-letter currencies: {}", skipped.size(), skipped);
         }
 
         saveOrUpdateRates(entries);

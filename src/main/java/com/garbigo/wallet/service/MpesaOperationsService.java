@@ -488,10 +488,34 @@ public class MpesaOperationsService {
         LocalDateTime cutoff = LocalDateTime.now().minusMinutes(30);
         List<MpesaOperation> stuck = operationRepository.findByStatusAndCreatedAtBefore(
                 DisbursementStatus.PENDING, cutoff);
+        if (stuck.isEmpty()) {
+            return;
+        }
 
-        if (!stuck.isEmpty()) {
+        // An account balance check moves no money and changes no wallet. When M-Pesa never answers it (usually because
+        // the callback address is not reachable from the internet) there is nothing to reconcile, so it is closed
+        // here instead of warning every 15 minutes until an admin closes it by hand.
+        List<MpesaOperation> readOnly = stuck.stream()
+                .filter(op -> op.getType() == MpesaOperationType.ACCOUNT_BALANCE)
+                .toList();
+        for (MpesaOperation op : readOnly) {
+            op.setStatus(DisbursementStatus.FAILED);
+            op.setResultDesc("No reply from M-Pesa within 30 minutes. This was a balance check, so nothing needs "
+                    + "reconciling. If it keeps happening, M-Pesa cannot reach this server's callback address.");
+        }
+        if (!readOnly.isEmpty()) {
+            operationRepository.saveAll(readOnly);
+            log.info("Closed {} M-Pesa balance check(s) that got no reply in 30 minutes. They moved no money. "
+                    + "M-Pesa can only answer if the callback address in .env is reachable from the internet.",
+                    readOnly.size());
+        }
+
+        List<MpesaOperation> needsReview = stuck.stream()
+                .filter(op -> op.getType() != MpesaOperationType.ACCOUNT_BALANCE)
+                .toList();
+        if (!needsReview.isEmpty()) {
             log.warn("{} M-Pesa operation(s) stuck in PENDING beyond 30 minutes — needs manual reconciliation: {}",
-                    stuck.size(), stuck.stream().map(MpesaOperation::getId).toList());
+                    needsReview.size(), needsReview.stream().map(MpesaOperation::getId).toList());
         }
     }
 

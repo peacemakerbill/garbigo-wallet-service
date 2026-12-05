@@ -68,6 +68,12 @@ public class GlobalExceptionHandler {
      * 409 Conflict — the request conflicts with the wallet's current state,
      * same category as WalletAlreadyExistsException above.
      */
+    @ExceptionHandler(StaffWalletNotAllowedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleStaffWalletNotAllowed(StaffWalletNotAllowedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiResponse.error(ex.getMessage()));
+    }
+
     @ExceptionHandler(WalletAlreadyFrozenException.class)
     public ResponseEntity<ApiResponse<Void>> handleWalletAlreadyFrozen(WalletAlreadyFrozenException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

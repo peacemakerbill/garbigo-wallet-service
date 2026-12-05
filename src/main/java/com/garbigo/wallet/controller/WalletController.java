@@ -89,6 +89,12 @@ public class WalletController {
 
     @PostMapping("/create")
     public ResponseEntity<ApiResponse<WalletResponse>> createWallet(Authentication auth, HttpServletRequest request) {
+        boolean staff = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_FINANCE".equals(a.getAuthority()));
+        if (staff) {
+            throw new com.garbigo.wallet.exception.StaffWalletNotAllowedException(
+                    "Admin and finance accounts do not hold a wallet. Company money is handled in the finance tools.");
+        }
         String userId = resolveUserId(request);
         String email = auth.getName();
         WalletResponse wallet = walletService.createWallet(userId, email);

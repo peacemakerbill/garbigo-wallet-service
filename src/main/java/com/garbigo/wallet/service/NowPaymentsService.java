@@ -492,14 +492,29 @@ public class NowPaymentsService {
 
             try (Response response = httpClient.newCall(request).execute()) {
                 String responseBody = response.body() != null ? response.body().string() : "";
-                log.info("NOWPayments balance response (shape unconfirmed — see javadoc): {}", responseBody);
 
                 if (!response.isSuccessful()) {
-                    log.warn("NOWPayments getBalance failed: status={} body={}", response.code(), responseBody);
+                    boolean addressRefused = response.code() == 403 && responseBody.contains("Invalid IP");
+                    if (!addressRefused) {
+                        log.warn("NOWPayments getBalance failed: status={} body={}", response.code(), responseBody);
+                    }
+                    if (addressRefused) {
+                        java.util.regex.Matcher m = java.util.regex.Pattern
+                                .compile("Invalid IP\\s*-\\s*([0-9a-fA-F:.]+)").matcher(responseBody);
+                        String ip = m.find() ? m.group(1) : "this server";
+                        log.warn("NOWPayments refused this server's address {}. Add it to the whitelist in the NOWPayments "
+                                + "dashboard, then check again. Balances for the other providers are not affected.", ip);
+                        return new BalanceResult(false, java.util.List.of(),
+                                "NOWPayments does not accept requests from the address " + ip + ". Add it to the IP "
+                                        + "whitelist in your NOWPayments dashboard (the Whitelist section), confirm the "
+                                        + "change with the 2FA code, then check again. If this server's address changes, "
+                                        + "give it a fixed outbound address first.");
+                    }
                     return new BalanceResult(false, java.util.List.of(),
                             "NOWPayments getBalance failed (" + response.code() + "): " + responseBody);
                 }
 
+                log.info("NOWPayments balance response (shape unconfirmed — see javadoc): {}", responseBody);
                 JsonNode node = objectMapper.readTree(responseBody);
                 java.util.List<CurrencyBalanceEntry> result = new java.util.ArrayList<>();
 
