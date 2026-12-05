@@ -26,7 +26,6 @@ public class StripeDisbursementService {
     private final WalletRepository walletRepository;
     private final DisbursementRepository disbursementRepository;
     private final StripeService stripeService;
-    private final FxRateService fxRateService;
     private final DisbursementTransactionRecorder transactionRecorder;
     private final CommissionService commissionService;
     private final EmailService emailService;

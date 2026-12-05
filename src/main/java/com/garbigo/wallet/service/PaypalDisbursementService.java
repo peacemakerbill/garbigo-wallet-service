@@ -27,7 +27,6 @@ public class PaypalDisbursementService {
     private final WalletRepository walletRepository;
     private final DisbursementRepository disbursementRepository;
     private final PaypalService paypalService;
-    private final FxRateService fxRateService;
     private final DisbursementTransactionRecorder transactionRecorder;
     private final CommissionService commissionService;
     private final EmailService emailService;
