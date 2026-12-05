@@ -44,5 +44,5 @@ public interface AuthServiceClient {
      * Everyone who holds one of the given roles, as id, email and role. Used by the staff wallet cleanup job.
      */
     @GetMapping("/internal/users/by-roles")
-    List<Map<String, Object>> getUsersByRoles(@RequestParam("roles") List<String> roles);
+    List<Map<String, Object>> getUsersByRoles(@RequestParam List<String> roles);
 }

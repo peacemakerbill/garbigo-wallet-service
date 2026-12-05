@@ -72,7 +72,6 @@ public class DisbursementService {
     private final ExchangeRateService exchangeRateService;
     private final MongoTemplate mongoTemplate;
     private final IdempotencyService idempotencyService;
-    private final FxRateService fxRateService;
     private final MpesaDisbursementService mpesaDisbursementService;
     private final StripeDisbursementService stripeDisbursementService;
     private final PaypalDisbursementService paypalDisbursementService;
