@@ -1,6 +1,7 @@
 package com.garbigo.wallet.service;
 
 import com.garbigo.wallet.dto.*;
+import com.garbigo.wallet.entity.ExchangeRate;
 import com.garbigo.wallet.entity.Transaction;
 import com.garbigo.wallet.entity.Wallet;
 import com.garbigo.wallet.enums.Currency;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -41,6 +43,7 @@ public class WalletService {
     private final MpesaService mpesaService;
     private final StripeService stripeService;
     private final UserNameResolver userNameResolver;
+    private final ExchangeRateService exchangeRateService;
 
     /**
      * GET /internal/accounts — the wallet-owner directory another
@@ -288,7 +291,7 @@ public class WalletService {
                 tx.getType(),
                 tx.getStatus(),
                 tx.getAmount(),
-                tx.getCurrency() != null ? tx.getCurrency().name() : "KES",
+                tx.getCurrency() != null ? tx.getCurrency().name() : "USD",
                 tx.getDescription(),
                 tx.getCreatedAt()
         );
@@ -551,6 +554,71 @@ public class WalletService {
         return info;
     }
 
+    /** The wallet's default currency, USD for wallets saved before the field existed. */
+    private static String preferredOf(Wallet wallet) {
+        String code = wallet.getPreferredCurrency();
+        return code == null || code.isBlank() ? "USD" : code.trim().toUpperCase();
+    }
+
+    /**
+     * Changes the currency the user types amounts in and sees equivalents in.
+     * Only a preference: the balance and every saved record stay in USD, so
+     * nothing is converted or re-priced. A currency with no exchange rate is
+     * refused, because every amount shown in it would be wrong. Allowed even
+     * while the wallet is frozen since it moves no money.
+     */
+    public WalletResponse updatePreferredCurrency(String userId, String currencyCode) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found for userId: " + userId));
+
+        String code = currencyCode == null ? "" : currencyCode.trim().toUpperCase();
+        if (!code.matches("[A-Z]{3}")) {
+            throw new IllegalArgumentException("Pick a 3-letter currency code such as USD or KES.");
+        }
+        if (!"USD".equals(code)) {
+            try {
+                exchangeRateService.getRate("USD", code);
+            } catch (RuntimeException e) {
+                log.warn("Default currency {} refused for userId={}: no exchange rate. Reason: {}", code, userId, e.getMessage());
+                throw new IllegalArgumentException(
+                        "There is no exchange rate for " + code + " yet, so it can't be used as your default currency.");
+            }
+        }
+
+        wallet.setPreferredCurrency(code);
+        wallet = walletRepository.save(wallet);
+        log.info("Default currency set to {} for userId={}", code, userId);
+        return mapToResponse(wallet);
+    }
+
+    /**
+     * Every rate from USD the system holds, so a screen can show what an
+     * amount is worth in the user's currency. USD is always 1, and KES and
+     * EUR are filled in on demand if the saved list does not have them yet.
+     */
+    public Map<String, Object> currencyRates() {
+        Map<String, BigDecimal> rates = new TreeMap<>();
+        rates.put("USD", BigDecimal.ONE);
+        for (ExchangeRate r : exchangeRateService.getAllRates()) {
+            if ("USD".equals(r.getBaseCurrency()) && r.getQuoteCurrency() != null && r.getRate() != null) {
+                rates.put(r.getQuoteCurrency(), r.getRate());
+            }
+        }
+        for (String code : List.of("KES", "EUR")) {
+            if (!rates.containsKey(code)) {
+                try {
+                    rates.put(code, exchangeRateService.getRate("USD", code));
+                } catch (RuntimeException e) {
+                    log.warn("USD to {} rate is not available yet: {}", code, e.getMessage());
+                }
+            }
+        }
+        Map<String, Object> body = new HashMap<>();
+        body.put("base", "USD");
+        body.put("rates", rates);
+        return body;
+    }
+
     private WalletResponse mapToResponse(Wallet wallet) {
         WalletResponse response = new WalletResponse();
         response.setId(wallet.getId());
@@ -558,6 +626,7 @@ public class WalletService {
         response.setUserId(wallet.getUserId());
         response.setBalance(wallet.getBalance());
         response.setCurrency(wallet.getCurrency());
+        response.setPreferredCurrency(preferredOf(wallet));
         response.setFrozen(wallet.isFrozen());
         response.setPaypalEmail(wallet.getPaypalEmail());
         response.setMpesaPhoneNumber(wallet.getMpesaPhoneNumber());

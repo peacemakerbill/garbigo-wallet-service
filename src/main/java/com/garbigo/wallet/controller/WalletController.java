@@ -207,6 +207,25 @@ public class WalletController {
         return ResponseEntity.ok(ApiResponse.success("PayPal account status retrieved", info));
     }
 
+    /**
+     * The user's default currency: what the app pre-selects when they type
+     * an amount and what it shows equivalents in. Records stay USD.
+     */
+    @PutMapping("/preferred-currency")
+    public ResponseEntity<ApiResponse<WalletResponse>> updatePreferredCurrency(
+            @Valid @RequestBody UpdatePreferredCurrencyRequest updateRequest,
+            Authentication auth, HttpServletRequest request) {
+        String userId = resolveUserId(request);
+        WalletResponse response = walletService.updatePreferredCurrency(userId, updateRequest.getCurrency());
+        return ResponseEntity.ok(ApiResponse.success("Default currency updated", response));
+    }
+
+    /** Every rate from USD, for the currency picker and the live equivalent under an amount. */
+    @GetMapping("/rates")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> currencyRates() {
+        return ResponseEntity.ok(ApiResponse.success("Exchange rates retrieved", walletService.currencyRates()));
+    }
+
     @PutMapping("/mpesa-phone")
     public ResponseEntity<ApiResponse<WalletResponse>> updateMpesaPhone(
             @Valid @RequestBody UpdateMpesaPhoneRequest updateRequest,

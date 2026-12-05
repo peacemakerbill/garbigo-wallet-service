@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -136,6 +137,31 @@ public class ExchangeRateService {
             cacheInRedisBestEffort(cacheKey(base, quote), entry.getRate());
         }
         log.trace("Saved/updated {} exchange rate(s)", entries.size());
+    }
+
+    /**
+     * Converts an amount between two currencies at the current saved rate,
+     * to 2 decimals. The same currency on both sides returns the amount
+     * untouched, so nothing is lost to a round trip. A missing or failing
+     * rate comes back as a plain 400 message rather than an internal error.
+     */
+    public BigDecimal convert(BigDecimal amount, String from, String to) {
+        String fromCode = validate(from);
+        String toCode = validate(to);
+        if (fromCode.equals(toCode)) {
+            return amount.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal rate;
+        try {
+            rate = getRate(fromCode, toCode);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            log.warn("No exchange rate for {} to {}: {}", fromCode, toCode, e.getMessage());
+            throw new IllegalArgumentException(
+                    "The exchange rate for " + fromCode + " to " + toCode + " is not available right now. Please try again shortly.");
+        }
+        return amount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
     }
 
     public List<ExchangeRate> getAllRates() {

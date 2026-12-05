@@ -308,6 +308,8 @@ public class AdminWalletService {
         response.setUserId(wallet.getUserId());
         response.setBalance(wallet.getBalance());
         response.setCurrency(wallet.getCurrency());
+        response.setPreferredCurrency(wallet.getPreferredCurrency() == null || wallet.getPreferredCurrency().isBlank()
+                ? "USD" : wallet.getPreferredCurrency());
         response.setFrozen(wallet.isFrozen());
         return response;
     }
@@ -318,7 +320,7 @@ public class AdminWalletService {
                 tx.getType(),
                 tx.getStatus(),
                 tx.getAmount(),
-                tx.getCurrency() != null ? tx.getCurrency().name() : "KES",
+                tx.getCurrency() != null ? tx.getCurrency().name() : "USD",
                 tx.getDescription(),
                 tx.getCreatedAt()
         );

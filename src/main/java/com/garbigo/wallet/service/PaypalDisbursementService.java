@@ -44,12 +44,13 @@ public class PaypalDisbursementService {
      */
     public ProviderResult disbursePaypal(DisbursementRequest request, String destinationEmail) {
         try {
-            BigDecimal usdToKesRate = fxRateService.getRate("USD", "KES");
-            BigDecimal usdAmount = request.getAmount()
-                    .divide(usdToKesRate, 2, java.math.RoundingMode.HALF_UP);
+            // request.getAmount() is already USD here (DisbursementService
+            // turns whatever the user typed into USD first), so it is sent
+            // as is. It used to be divided by the USD to KES rate as if it
+            // were KES, which paid out about 129 times too little.
+            BigDecimal usdAmount = request.getAmount();
             String batchId = paypalService.processPayout(destinationEmail, usdAmount, "USD");
-            log.info("PayPal payout: kesAmount={} usdAmount={} rate={} batchId={}",
-                    request.getAmount(), usdAmount, usdToKesRate, batchId);
+            log.info("PayPal payout: usdAmount={} batchId={}", usdAmount, batchId);
             return new ProviderResult(true, "PayPal payout initiated (USD " + usdAmount + ")", batchId);
         } catch (Exception e) {
             return new ProviderResult(false, e.getMessage(), null);

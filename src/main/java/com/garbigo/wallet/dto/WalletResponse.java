@@ -16,6 +16,9 @@ public class WalletResponse {
     private String userId;
     private BigDecimal balance;
     private Currency currency;
+
+    /** The user's default currency for typing amounts and seeing equivalents. Records stay USD whatever this is. */
+    private String preferredCurrency;
     private boolean isFrozen;
 
     /** Null if never set. */

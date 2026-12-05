@@ -48,13 +48,12 @@ public class StripeDisbursementService {
      */
     public ProviderResult disburseStripe(DisbursementRequest request, String connectedAccountId, String idempotencyKey) {
         try {
-            String currency = request.getCurrency() != null ? request.getCurrency().toUpperCase() : "USD";
-
+            // request.getAmount() is already USD here (DisbursementService
+            // turns whatever the user typed into USD first), so the payout
+            // is sent in USD as is. It used to be multiplied by a KES rate
+            // as if it were KES.
+            String currency = "USD";
             BigDecimal payoutAmount = request.getAmount();
-            if (!"KES".equals(currency)) {
-                BigDecimal kesToTargetRate = fxRateService.getRate("KES", currency);
-                payoutAmount = request.getAmount().multiply(kesToTargetRate).setScale(2, java.math.RoundingMode.HALF_UP);
-            }
 
             StripeService.ConnectPayoutResult result = stripeService.transferAndPayout(
                     connectedAccountId, payoutAmount, currency, idempotencyKey);
@@ -63,8 +62,8 @@ public class StripeDisbursementService {
                 return new ProviderResult(false, result.message(), null);
             }
 
-            log.info("Stripe Connect payout: accountId={} kesAmount={} {}Amount={} payoutId={}",
-                    connectedAccountId, request.getAmount(), currency, payoutAmount, result.payoutId());
+            log.info("Stripe Connect payout: accountId={} {}Amount={} payoutId={}",
+                    connectedAccountId, currency, payoutAmount, result.payoutId());
             return new ProviderResult(true, "Stripe payout initiated (" + currency + " " + payoutAmount + ")",
                     result.payoutId());
         } catch (Exception e) {

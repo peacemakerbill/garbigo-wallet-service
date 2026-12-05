@@ -36,6 +36,16 @@ public class Wallet {
      */
     private Currency currency = Currency.USD;
 
+    /**
+     * The currency this user likes to type amounts in and see equivalents
+     * in (a 3-letter code such as USD or KES). It is only a preference:
+     * the balance, the ledger and every saved record stay in USD, so
+     * changing it never moves or re-prices any money. Null on wallets
+     * created before this field existed, which readers treat as USD.
+     * Set via PUT /wallet/preferred-currency.
+     */
+    private String preferredCurrency = "USD";
+
     private boolean isFrozen = false;
 
     /**

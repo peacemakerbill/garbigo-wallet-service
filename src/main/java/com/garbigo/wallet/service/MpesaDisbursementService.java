@@ -188,35 +188,40 @@ public class MpesaDisbursementService {
 
         if (wallet.isFrozen()) throw new WalletFrozenException("Wallet is frozen");
 
-        if (request.getCurrency() != null && !request.getCurrency().isBlank()) {
-            String requestedCurrency = request.getCurrency().toUpperCase();
-            if ("USD".equals(requestedCurrency)) {
-                BigDecimal rateToKes = exchangeRateService.getRate("USD", "KES");
-                BigDecimal kesAmount = request.getAmount().multiply(rateToKes).setScale(2, RoundingMode.HALF_UP);
-                log.info("B2Pochi withdrawal priced: requested={} USD kesEquivalent={}", request.getAmount(), kesAmount);
-                request.setAmount(kesAmount);
-            } else if (!"KES".equals(requestedCurrency)) {
-                throw new IllegalArgumentException("B2Pochi withdrawals must be in KES or USD");
-            }
+        // The amount is in the currency the user picked (the request's
+        // currency, else their default currency, else USD) and is turned
+        // into KES, which is all Safaricom understands. The wallet balance
+        // is USD, so the balance check below compares USD with USD.
+        String enteredCurrency = request.getCurrency();
+        if (enteredCurrency == null || enteredCurrency.isBlank()) {
+            enteredCurrency = wallet.getPreferredCurrency();
         }
+        if (enteredCurrency == null || enteredCurrency.isBlank()) {
+            enteredCurrency = "USD";
+        }
+        enteredCurrency = enteredCurrency.trim().toUpperCase();
+        BigDecimal kesToSend = exchangeRateService.convert(request.getAmount(), enteredCurrency, "KES");
+        if (kesToSend.compareTo(new BigDecimal("10.00")) < 0) {
+            throw new IllegalArgumentException("The smallest Pochi withdrawal is KES 10 (you entered "
+                    + request.getAmount().toPlainString() + " " + enteredCurrency + ", which is KES "
+                    + kesToSend.toPlainString() + ").");
+        }
+        log.info("B2Pochi withdrawal priced: entered={} {} kes={}", request.getAmount(), enteredCurrency, kesToSend);
+        request.setAmount(kesToSend);
+        request.setCurrency("KES");
 
-        // Computed here rather than in DisbursementService — this method
-        // is called directly from DisbursementController, never routed
-        // through DisbursementService.processDisbursement's central
-        // dispatcher, so it needs its own commission computation and
-        // balance check, mirroring what the dispatcher does for every
-        // other provider. Balance check here compares against the
-        // wallet's own USD balance vs. a KES commission/amount total —
-        // this pre-existing check was against raw request.getAmount()
-        // (KES) before too; converting the comparison itself is a
-        // separate, deeper fix not attempted here since it changes
-        // pre-existing balance-check semantics beyond just the debit
-        // point this pass is scoped to.
+        // Computed here rather than in DisbursementService: this method is
+        // called directly from DisbursementController, never routed through
+        // processDisbursement's central dispatcher.
         BigDecimal commission = commissionService.calculateGatewayCommission(request.getAmount());
         BigDecimal totalDebit = request.getAmount().add(commission);
+        BigDecimal totalDebitCheckUsd = exchangeRateService.convert(totalDebit, "KES", "USD");
 
-        if (wallet.getBalance().compareTo(totalDebit) < 0)
-            throw new InsufficientFundsException("Insufficient funds for disbursement");
+        if (wallet.getBalance().compareTo(totalDebitCheckUsd) < 0) {
+            throw new InsufficientFundsException("Insufficient funds. This withdrawal needs USD "
+                    + totalDebitCheckUsd.toPlainString() + " including the fee, and your balance is USD "
+                    + wallet.getBalance().setScale(2, RoundingMode.HALF_UP).toPlainString() + ".");
+        }
 
         String phoneNumber = resolveVerifiedPochiPhoneNumber(wallet);
 

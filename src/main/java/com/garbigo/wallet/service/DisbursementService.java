@@ -121,60 +121,46 @@ public class DisbursementService {
 
         String provider = request.getProvider() != null ? request.getProvider().toUpperCase() : "MPESA";
 
-        // MUST run before the balance check below. Mutates request's own
-        // amount field in place (Lombok @Data setter) rather than
-        // threading a separately-converted value through every one of
-        // this method's ~10 existing request.getAmount() call sites (the
-        // balance check right below, disbursement.setAmount further down,
-        // a synchronous debit for some providers, etc.) — every one of
-        // those already correctly and uniformly reads request.getAmount(),
-        // so mutating it once here is the minimal, safe fix rather than a
-        // larger rewrite.
-        //
-        // Defaults to KES (no conversion) if unset — DELIBERATELY the
-        // OPPOSITE default from DepositRequest.nowPaymentsPriceCurrency
-        // (which defaults to USD). Every existing caller of THIS endpoint,
-        // across all five providers, has always assumed request.getAmount()
-        // is KES; flipping the default here would silently reinterpret
-        // every existing NOWPAYMENTS withdrawal request already in flight
-        // or hardcoded in a frontend. Only converts when a caller
-        // EXPLICITLY opts in with a non-KES value.
-        if ("NOWPAYMENTS".equals(provider) && request.getNowPaymentsPriceCurrency() != null
-                && !request.getNowPaymentsPriceCurrency().isBlank()
-                && !"kes".equalsIgnoreCase(request.getNowPaymentsPriceCurrency())) {
-            BigDecimal rateToKes = fxRateService.getRate(request.getNowPaymentsPriceCurrency().toUpperCase(), "KES");
-            BigDecimal kesAmount = request.getAmount().multiply(rateToKes).setScale(2, java.math.RoundingMode.HALF_UP);
-            log.info("NOWPayments withdrawal priced: requested={} {} kesEquivalent={}",
-                    request.getAmount(), request.getNowPaymentsPriceCurrency().toUpperCase(), kesAmount);
-            request.setAmount(kesAmount);
+        // Everything the user types is in the currency they picked: the
+        // request's own currency, else their default currency, else USD.
+        // Before the balance check it is turned into what the provider
+        // really pays out in, because the provider services read
+        // request.getAmount() and request.getCurrency() as exactly that:
+        //  - MPESA: KES, the only thing Safaricom understands
+        //  - FLUTTERWAVE: the currency the user picked, which is the
+        //    currency of the destination account
+        //  - PAYPAL, STRIPE, NOWPAYMENTS: USD
+        // The wallet balance and every saved record are USD, so the
+        // balance check below compares USD with USD. Before this, the
+        // amount was assumed to be KES and compared with a USD balance.
+        String enteredCurrency = resolveEnteredCurrency(request, wallet, provider);
+        String payoutCurrency = switch (provider) {
+            case "MPESA" -> "KES";
+            case "FLUTTERWAVE" -> enteredCurrency;
+            default -> "USD";
+        };
+        BigDecimal payoutAmount = exchangeRateService.convert(request.getAmount(), enteredCurrency, payoutCurrency);
+        if (!enteredCurrency.equals(payoutCurrency)) {
+            log.info("{} withdrawal priced: entered={} {} payout={} {}",
+                    provider, request.getAmount(), enteredCurrency, payoutAmount, payoutCurrency);
         }
+        request.setAmount(payoutAmount);
+        request.setCurrency(payoutCurrency);
 
-
-        if ("MPESA".equals(provider) && request.getCurrency() != null && !request.getCurrency().isBlank()) {
-            String requestedCurrency = request.getCurrency().toUpperCase();
-            if ("USD".equals(requestedCurrency)) {
-                BigDecimal rateToKes = exchangeRateService.getRate("USD", "KES");
-                BigDecimal kesAmount = request.getAmount().multiply(rateToKes).setScale(2, java.math.RoundingMode.HALF_UP);
-                log.info("M-Pesa disbursement priced: requested={} USD kesEquivalent={}", request.getAmount(), kesAmount);
-                request.setAmount(kesAmount);
-            } else if (!"KES".equals(requestedCurrency)) {
-                throw new IllegalArgumentException("M-Pesa disbursements must be in KES or USD");
-            }
-        }
-
-        // Computed ONCE, centrally, on the final (already KES-normalized)
-        // amount — every provider path below (both the two self-contained
-        // early returns and the shared ProviderResult switch) receives
-        // this same commission value, so it's derived exactly once rather
-        // than redundantly recomputed per provider. ADDED ON TOP,
-        // confirmed explicitly — see CommissionService's javadoc: the
-        // external provider/recipient still receives exactly
-        // request.getAmount(), unaffected; only the wallet debit grows.
+        // Computed ONCE, centrally, on the final payout amount: every
+        // provider path below receives this same commission value.
+        // ADDED ON TOP, confirmed explicitly (see CommissionService):
+        // the recipient still receives exactly request.getAmount(); only
+        // the wallet debit grows.
         BigDecimal commission = commissionService.calculateGatewayCommission(request.getAmount());
         BigDecimal totalDebit = request.getAmount().add(commission);
+        BigDecimal totalDebitUsd = exchangeRateService.convert(totalDebit, payoutCurrency, "USD");
 
-        if (wallet.getBalance().compareTo(totalDebit) < 0)
-            throw new InsufficientFundsException("Insufficient funds for disbursement");
+        if (wallet.getBalance().compareTo(totalDebitUsd) < 0) {
+            throw new InsufficientFundsException("Insufficient funds. This withdrawal needs USD "
+                    + totalDebitUsd.toPlainString() + " including the fee, and your balance is USD "
+                    + wallet.getBalance().setScale(2, RoundingMode.HALF_UP).toPlainString() + ".");
+        }
 
         // MPESA and Flutterwave are self-contained early returns — see
         // class javadoc for why.
@@ -233,8 +219,8 @@ public class DisbursementService {
         disbursement.setWalletId(wallet.getId());
         disbursement.setAmount(request.getAmount());
         disbursement.setTotalDebited(totalDebit);
-        // These three providers are already USD-native — totalDebitedUsd
-        // simply equals totalDebit, no real conversion needed. Still set
+        // These three providers are paid out in USD (the amount was turned
+        // into USD above), so totalDebitedUsd simply equals totalDebit. Still set
         // explicitly (not left null) so every completion/approval path
         // can read this field the same way regardless of provider,
         // rather than needing provider-specific branching to know
@@ -309,6 +295,29 @@ public class DisbursementService {
 
         disbursementRepository.save(disbursement);
         return new DisbursementResponse(disbursement.getId(), disbursement.getStatus().name(), result.message());
+    }
+
+    /**
+     * The currency the user typed the amount in: the request's own
+     * currency (for NOWPayments the older nowPaymentsPriceCurrency field
+     * also counts), else the wallet's default currency, else USD.
+     */
+    private String resolveEnteredCurrency(DisbursementRequest request, Wallet wallet, String provider) {
+        String code = request.getCurrency();
+        if ((code == null || code.isBlank()) && "NOWPAYMENTS".equals(provider)) {
+            code = request.getNowPaymentsPriceCurrency();
+        }
+        if (code == null || code.isBlank()) {
+            code = wallet.getPreferredCurrency();
+        }
+        if (code == null || code.isBlank()) {
+            code = "USD";
+        }
+        code = code.trim().toUpperCase();
+        if (!code.matches("[A-Z]{3}")) {
+            throw new IllegalArgumentException("Pick a 3-letter currency code such as USD or KES.");
+        }
+        return code;
     }
 
     // ─── User-facing B2Pochi passthrough ─────────────────────────────────────

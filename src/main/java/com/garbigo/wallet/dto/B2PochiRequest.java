@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 public class B2PochiRequest {
 
     @NotNull
-    @DecimalMin("10.00")
+    @DecimalMin("0.01")
     private BigDecimal amount;
 
     /**

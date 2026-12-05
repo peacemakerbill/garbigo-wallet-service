@@ -48,7 +48,7 @@ public class NowPaymentsDisbursementService {
     public ProviderResult disburseNowPayments(DisbursementRequest request, String address, String idempotencyKey) {
         try {
             NowPaymentsService.EstimateResult estimate = nowPaymentsService.getEstimatedAmount(
-                    request.getAmount(), "kes", request.getNowPaymentsCurrency());
+                    request.getAmount(), "usd", request.getNowPaymentsCurrency());
 
             if (!estimate.success()) {
                 return new ProviderResult(false, estimate.message(), null);
@@ -61,7 +61,7 @@ public class NowPaymentsDisbursementService {
                 return new ProviderResult(false, result.message(), null);
             }
 
-            log.info("NOWPayments payout: address={} kesAmount={} {}Amount={} payoutId={}",
+            log.info("NOWPayments payout: address={} usdAmount={} {}Amount={} payoutId={}",
                     address, request.getAmount(), request.getNowPaymentsCurrency(),
                     estimate.estimatedAmount(), result.payoutId());
             return new ProviderResult(true,
