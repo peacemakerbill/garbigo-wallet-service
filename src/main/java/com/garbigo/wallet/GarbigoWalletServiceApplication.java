@@ -1,5 +1,6 @@
 package com.garbigo.wallet;
 
+import com.garbigo.wallet.settings.RuntimeSettingsBootListener;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.openfeign.EnableFeignClients;
@@ -30,7 +31,10 @@ public class GarbigoWalletServiceApplication {
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
         dotenv.entries().forEach(entry -> System.setProperty(entry.getKey(), entry.getValue()));
         
-		SpringApplication.run(GarbigoWalletServiceApplication.class, args);
+		SpringApplication application = new SpringApplication(GarbigoWalletServiceApplication.class);
+		// Puts the settings saved from the admin dashboard in front of .env before any bean is built.
+		application.addListeners(new RuntimeSettingsBootListener());
+		application.run(args);
 	}
 
 }
