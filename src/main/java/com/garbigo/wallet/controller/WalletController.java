@@ -235,6 +235,18 @@ public class WalletController {
         return ResponseEntity.ok(ApiResponse.success("M-Pesa phone number updated", response));
     }
 
+    @DeleteMapping("/mpesa-phone")
+    public ResponseEntity<ApiResponse<WalletResponse>> removeMpesaPhone(Authentication auth, HttpServletRequest request) {
+        String userId = resolveUserId(request);
+        return ResponseEntity.ok(ApiResponse.success("M-Pesa phone number removed", walletService.clearMpesaPhoneNumber(userId)));
+    }
+
+    @DeleteMapping("/pochi-phone")
+    public ResponseEntity<ApiResponse<WalletResponse>> removePochiPhone(Authentication auth, HttpServletRequest request) {
+        String userId = resolveUserId(request);
+        return ResponseEntity.ok(ApiResponse.success("Pochi phone number removed", walletService.clearPochiPhoneNumber(userId)));
+    }
+
     @PutMapping("/pochi-phone")
     public ResponseEntity<ApiResponse<WalletResponse>> updatePochiPhone(
             @Valid @RequestBody UpdatePochiPhoneRequest updateRequest,

@@ -291,6 +291,30 @@ public class PaypalService {
         }
     }
 
+    /**
+     * Where a PayPal order stands: CREATED or PAYER_ACTION_REQUIRED (the payer has not approved it), APPROVED (approved but
+     * not yet captured), COMPLETED (captured), or VOIDED. Read only, so it is safe to ask at any time.
+     */
+    public String getOrderStatus(String orderId) {
+        String token = getAccessToken();
+
+        Request request = new Request.Builder()
+                .url(baseUrl() + "/v2/checkout/orders/" + orderId)
+                .addHeader("Authorization", "Bearer " + token)
+                .get()
+                .build();
+
+        try (Response response = http.newCall(request).execute()) {
+            String responseBody = response.body().string();
+            if (!response.isSuccessful()) {
+                throw new RuntimeException("PayPal order lookup failed (" + response.code() + "): " + responseBody);
+            }
+            return objectMapper.readTree(responseBody).path("status").asString("");
+        } catch (Exception e) {
+            throw new RuntimeException("PayPal order lookup failed: " + e.getMessage(), e);
+        }
+    }
+
     public CaptureResult getOrder(String orderId) {
         String token = getAccessToken();
 

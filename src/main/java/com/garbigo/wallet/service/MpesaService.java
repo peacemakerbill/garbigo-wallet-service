@@ -115,6 +115,49 @@ public class MpesaService {
         }
     }
 
+    // ─── STK Push status (ask Safaricom how a prompt ended) ─────────────────
+
+    /**
+     * answered is false while Safaricom is still processing the prompt or could not be asked, and message says why.
+     * When answered is true, resultCode is Safaricom's own: "0" is paid, anything else (1032 cancelled, 1037 timed out,
+     * 1 not enough money, 2001 wrong PIN) is a payment that did not happen.
+     */
+    public record StkQueryResult(boolean answered, String resultCode, String message) {}
+
+    public StkQueryResult queryStkPushStatus(String checkoutRequestId) {
+        String token     = getAccessToken();
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        String password  = Base64.getEncoder().encodeToString(
+                (config.getShortcode() + config.getPasskey() + timestamp).getBytes(StandardCharsets.UTF_8));
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("BusinessShortCode", config.getShortcode());
+        body.put("Password",          password);
+        body.put("Timestamp",         timestamp);
+        body.put("CheckoutRequestID", checkoutRequestId);
+
+        try {
+            String respBody = post(config.baseUrl() + "/mpesa/stkpushquery/v1/query", token, body);
+            log.info("STK Push query response: {}", respBody);
+            JsonNode node = objectMapper.readTree(respBody);
+
+            String errorCode = node.path("errorCode").asString(null);
+            if (errorCode != null && !errorCode.isBlank()) {
+                // Safaricom answers an unfinished prompt with an error such as "The transaction is being processed".
+                return new StkQueryResult(false, null, node.path("errorMessage").asString("Safaricom has not answered yet"));
+            }
+
+            String resultCode = node.path("ResultCode").asString(null);
+            if (resultCode == null || resultCode.isBlank()) {
+                return new StkQueryResult(false, null, "Safaricom sent no result for this prompt yet");
+            }
+            return new StkQueryResult(true, resultCode, node.path("ResultDesc").asString(""));
+        } catch (Exception e) {
+            log.error("STK Push query failed: checkoutRequestId={}", checkoutRequestId, e);
+            return new StkQueryResult(false, null, "Safaricom could not be reached: " + e.getMessage());
+        }
+    }
+
     // ─── B2C (Business to Customer — disbursement to a phone number) ────────
 
     public MpesaB2CResponse sendB2C(String phone, BigDecimal amount) {

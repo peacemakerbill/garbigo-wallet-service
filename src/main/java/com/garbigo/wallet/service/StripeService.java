@@ -18,6 +18,7 @@ import com.stripe.param.AccountCreateParams;
 import com.stripe.param.AccountLinkCreateParams;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.PaymentIntentListParams;
 import com.stripe.param.PaymentMethodDetachParams;
 import com.stripe.param.PayoutCreateParams;
 import com.stripe.param.SetupIntentCreateParams;
@@ -292,6 +293,27 @@ public class StripeService {
             return stripeClient.v1().paymentIntents().retrieve(paymentIntentId);
         } catch (StripeException e) {
             throw new RuntimeException("Failed to retrieve Stripe PaymentIntent " + paymentIntentId + ": " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Finds the PaymentIntent of a deposit from the idempotency key stored in its metadata, among the customer's most
+     * recent payments. Returns null when there is none, which means the card page was never completed.
+     */
+    public PaymentIntent findPaymentIntentByReference(String customerId, String reference) {
+        try {
+            PaymentIntentListParams params = PaymentIntentListParams.builder()
+                    .setCustomer(customerId)
+                    .setLimit(50L)
+                    .build();
+            for (PaymentIntent candidate : stripeClient.v1().paymentIntents().list(params).getData()) {
+                if (candidate.getMetadata() != null && reference.equals(candidate.getMetadata().get("idempotency_key"))) {
+                    return candidate;
+                }
+            }
+            return null;
+        } catch (StripeException e) {
+            throw new RuntimeException("Failed to look up the Stripe payment for " + reference + ": " + e.getMessage(), e);
         }
     }
 

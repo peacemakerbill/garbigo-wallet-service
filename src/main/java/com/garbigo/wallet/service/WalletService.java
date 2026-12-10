@@ -389,6 +389,36 @@ public class WalletService {
         return mapToResponse(wallet);
     }
 
+    /** Removes the saved M-Pesa number, so withdrawals to M-Pesa need a new one first. Blocked while frozen. */
+    @Transactional
+    public WalletResponse clearMpesaPhoneNumber(String userId) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found for userId: " + userId));
+        if (wallet.isFrozen()) {
+            throw new WalletFrozenException(
+                    "Wallet is frozen — payout details cannot be changed until it is unfrozen");
+        }
+        wallet.setMpesaPhoneNumber(null);
+        wallet = walletRepository.save(wallet);
+        log.info("M-Pesa phone number removed for userId={}", userId);
+        return mapToResponse(wallet);
+    }
+
+    /** Removes the saved Pochi la Biashara number, so Pochi withdrawals need a new one first. Blocked while frozen. */
+    @Transactional
+    public WalletResponse clearPochiPhoneNumber(String userId) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found for userId: " + userId));
+        if (wallet.isFrozen()) {
+            throw new WalletFrozenException(
+                    "Wallet is frozen — payout details cannot be changed until it is unfrozen");
+        }
+        wallet.setPochiPhoneNumber(null);
+        wallet = walletRepository.save(wallet);
+        log.info("Pochi phone number removed for userId={}", userId);
+        return mapToResponse(wallet);
+    }
+
     /**
      * Unlinks the wallet's saved PayPal account (vault_id/customer_id/
      * connected email) so future PayPal deposits no longer auto-reuse it —
