@@ -31,7 +31,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <path d="M-100,170 C150,230 400,110 650,170 S1050,230 1300,170 L1300,300 L-100,300 Z" fill="#2bc4d9" fill-opacity=".18"/>
 </svg>
 <main>
-<h1>Pay by card</h1>
+<h1 id="title">Pay by card</h1>
 <p class="sub">Your card details go straight to Stripe and never reach Garbigo.</p>
 <div id="card"></div>
 <button id="pay" disabled>Pay now</button>
@@ -46,6 +46,13 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
   var params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   var secret = params.get('cs');
+  // A secret that starts with seti_ belongs to a SetupIntent: the card is only saved, nothing is charged.
+  var saving = !!secret && secret.indexOf('seti_') === 0;
+  if (saving) {
+    document.getElementById('title').textContent = 'Save a card';
+    document.title = 'Garbigo save a card';
+    button.textContent = 'Save card';
+  }
   if (!secret) { say('This payment link is missing its payment reference. Go back to Garbigo and start again.', 'err'); return; }
 
   fetch('/payments/stripe/config')
@@ -60,6 +67,23 @@ button:disabled{opacity:.55;cursor:not-allowed}
       button.disabled = false;
       button.addEventListener('click', function () {
         button.disabled = true;
+        if (saving) {
+          say('Saving your card');
+          stripe.confirmCardSetup(secret, { payment_method: { card: card } }).then(function (result) {
+            if (result.error) {
+              say(result.error.message || 'The card could not be saved.', 'err');
+              button.disabled = false;
+              return;
+            }
+            var state = result.setupIntent && result.setupIntent.status;
+            if (state === 'succeeded') {
+              say('Card saved. Go back to Garbigo and tap I have added it.', 'ok');
+            } else {
+              say('Card status: ' + state + '. Go back to Garbigo and tap I have added it in a moment.');
+            }
+          });
+          return;
+        }
         say('Processing your payment');
         stripe.confirmCardPayment(secret, { payment_method: { card: card } }).then(function (result) {
           if (result.error) {
