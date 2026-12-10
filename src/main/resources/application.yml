@@ -205,6 +205,11 @@ stripe:
   # Covers deposits (payment_intent.succeeded) and saved cards (setup_intent.succeeded).
   webhook-secret: ${STRIPE_WEBHOOK_SECRET}
 
+  # Where Stripe's card page sends the browser afterwards. Leave empty to use this service's own thank you page.
+  card-setup:
+    success-url: ${STRIPE_CARD_SUCCESS_URL:}
+    cancel-url: ${STRIPE_CARD_CANCEL_URL:}
+
   # ── Stripe Connect (bank withdrawal linking — international users only) ──
   # One-time manual setup required in the Dashboard before this works:
   # Settings → Connect → Onboarding options → configure which countries
@@ -279,6 +284,12 @@ commission:
 # Frontend URL for CORS
 frontend:
   url: ${FRONTEND_URL:http://localhost:3000}
+
+# Which deployment this is: development, sandbox, staging or production. Test-only tools, such as saving a Stripe test
+# card in one tap, are switched off in production. When APP_ENV is empty the M-Pesa environment decides (sandbox means
+# a test deployment, anything else means production).
+platform:
+  environment: ${APP_ENV:}
 
 # Extra browser origins allowed by CORS, comma separated (any localhost port is
 # always allowed). Example: CORS_ALLOWED_ORIGINS=https://app.example.com

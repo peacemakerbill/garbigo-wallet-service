@@ -1,5 +1,7 @@
 package com.garbigo.wallet.service;
 
+import com.garbigo.wallet.config.PlatformEnvironment;
+import com.garbigo.wallet.config.StripeConfig;
 import com.garbigo.wallet.dto.DepositRequest;
 import com.garbigo.wallet.dto.PaymentResponse;
 import com.garbigo.wallet.entity.Deposit;
@@ -14,14 +16,17 @@ import com.garbigo.wallet.repository.WalletRepository;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.PaymentMethod;
 import com.stripe.model.SetupIntent;
+import com.stripe.model.checkout.Session;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -60,6 +65,28 @@ public class StripeDepositService {
     private final DepositTransactionRecorder depositTransactionRecorder;
     private final EmailService emailService;
     private final UserNameResolver userNameResolver;
+    private final PlatformEnvironment platformEnvironment;
+    private final StripeConfig stripeConfig;
+
+    /** Where Stripe sends the browser after a card is saved. Empty means this service's own thank you page. */
+    @Value("${stripe.card-setup.success-url:}")
+    private String cardSetupSuccessUrl;
+
+    @Value("${stripe.card-setup.cancel-url:}")
+    private String cardSetupCancelUrl;
+
+    /** Stripe's own test PaymentMethods: key, Stripe token, and what the person is told about each. */
+    private record TestCard(String key, String token, String label, String note) {}
+
+    private static final List<TestCard> TEST_CARDS = List.of(
+            new TestCard("visa", "pm_card_visa", "Visa", "Saves and works."),
+            new TestCard("visa_debit", "pm_card_visa_debit", "Visa debit", "Saves and works."),
+            new TestCard("mastercard", "pm_card_mastercard", "Mastercard", "Saves and works."),
+            new TestCard("amex", "pm_card_amex", "American Express", "Saves and works."),
+            new TestCard("declined", "pm_card_chargeDeclined", "Declined card",
+                    "Stripe refuses it, so it is not saved. Use it to see the error."),
+            new TestCard("charge_fails", "pm_card_chargeCustomerFail", "Saves, then fails when charged",
+                    "Saves, but every deposit with it is declined."));
 
     // ─── Deposits ────────────────────────────────────────────────────────────
 
@@ -159,6 +186,127 @@ public class StripeDepositService {
             walletRepository.save(wallet);
             log.info("Stripe setup intent confirmed and card saved: userId={} setupIntentId={}", userId, setupIntentId);
         }
+    }
+
+    // ─── Adding a card: Stripe's own page, and test cards in a sandbox ──────
+
+    private boolean stripeTestKey() {
+        String key = stripeConfig.getSecretKey();
+        return key != null && (key.startsWith("sk_test_") || key.startsWith("rk_test_"));
+    }
+
+    /** Test cards need a test deployment and a Stripe test key. Either one missing switches them off. */
+    private boolean testCardsAllowed() {
+        return stripeTestKey() && !platformEnvironment.isProduction();
+    }
+
+    /** What the app needs to know to show the right way of adding a card. */
+    public Map<String, Object> cardSetupMode() {
+        boolean allowed = testCardsAllowed();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("environment", platformEnvironment.name());
+        out.put("stripeTestMode", stripeTestKey());
+        out.put("simulationAvailable", allowed);
+        out.put("testCards", allowed
+                ? TEST_CARDS.stream()
+                        .map(c -> Map.<String, Object>of("key", c.key(), "label", c.label(), "note", c.note()))
+                        .toList()
+                : List.of());
+        return out;
+    }
+
+    private String customerFor(Wallet wallet, String email) {
+        String customerId = wallet.getStripeCustomerId();
+        if (customerId == null) {
+            customerId = stripeService.createCustomer(email, wallet.getUserId());
+            wallet.setStripeCustomerId(customerId);
+            walletRepository.save(wallet);
+        }
+        return customerId;
+    }
+
+    /** Opens Stripe's card page for this person. The answer holds the address to open and the id to check on. */
+    @Transactional
+    public Map<String, String> startCardCheckout(String userId, String email, String publicBase) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found. Please create a wallet first."));
+        String customerId = customerFor(wallet, email);
+        String base = publicBase == null ? "" : publicBase.replaceAll("/+$", "");
+        String success = cardSetupSuccessUrl != null && !cardSetupSuccessUrl.isBlank()
+                ? cardSetupSuccessUrl : base + "/pay/card-done.html?r=saved";
+        String cancel = cardSetupCancelUrl != null && !cardSetupCancelUrl.isBlank()
+                ? cardSetupCancelUrl : base + "/pay/card-done.html?r=cancelled";
+        Session session = stripeService.createCardSetupSession(customerId, userId, success, cancel);
+        return Map.of("url", session.getUrl(), "sessionId", session.getId());
+    }
+
+    /**
+     * Where the card page stands. While the person is still typing the answer is waiting. Once Stripe has the card it is
+     * saved here and the answer is saved with the card's brand and last four digits. Asking again is harmless.
+     */
+    @Transactional
+    public Map<String, Object> cardCheckoutStatus(String userId, String sessionId) {
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found for userId: " + userId));
+        Session session = stripeService.retrieveCheckoutSession(sessionId);
+        if (session.getCustomer() == null || !session.getCustomer().equals(wallet.getStripeCustomerId())) {
+            throw new IllegalArgumentException("This card page does not belong to your wallet.");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        if ("expired".equals(session.getStatus())) {
+            out.put("status", "expired");
+            return out;
+        }
+        if (!"complete".equals(session.getStatus()) || session.getSetupIntent() == null) {
+            out.put("status", "waiting");
+            return out;
+        }
+        SetupIntent si = stripeService.retrieveSetupIntent(session.getSetupIntent());
+        out.put("status", "saved");
+        out.putAll(saveCardFromSetupIntent(wallet, si));
+        return out;
+    }
+
+    /** Sandbox only: saves one of Stripe's test cards as if it had been typed, so the whole flow can be tried. */
+    @Transactional
+    public Map<String, Object> saveTestCard(String userId, String email, String cardKey) {
+        if (!testCardsAllowed()) {
+            throw new IllegalStateException("Test cards are only available in a sandbox deployment that uses Stripe test keys.");
+        }
+        TestCard card = TEST_CARDS.stream().filter(c -> c.key().equals(cardKey)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("That test card does not exist."));
+        Wallet wallet = walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new WalletNotFoundException("Wallet not found. Please create a wallet first."));
+        String customerId = customerFor(wallet, email);
+        SetupIntent si = stripeService.confirmTestSetupIntent(customerId, card.token());
+        Map<String, Object> saved = saveCardFromSetupIntent(wallet, si);
+        log.info("Stripe test card saved: userId={} card={}", userId, card.key());
+        return saved;
+    }
+
+    /**
+     * Saves the card of a finished SetupIntent and makes it the default. A SetupIntent that has no card yet is refused
+     * with a clear message, so the app can never say "saved" when nothing was. The card is looked up again on Stripe,
+     * because a SetupIntent keeps remembering a card that has since been detached.
+     */
+    private Map<String, Object> saveCardFromSetupIntent(Wallet wallet, SetupIntent si) {
+        String paymentMethodId = si.getPaymentMethod() == null ? null : (String) si.getPaymentMethod();
+        if (!"succeeded".equals(si.getStatus()) || paymentMethodId == null) {
+            throw new IllegalStateException("No card has been added yet. Finish entering the card on the card page.");
+        }
+        PaymentMethod pm = stripeService.retrievePaymentMethod(paymentMethodId);
+        if (pm.getCustomer() == null) {
+            throw new IllegalStateException("That card is no longer attached to your wallet. Please add it again.");
+        }
+        String brand = pm.getCard() != null ? pm.getCard().getBrand() : null;
+        String last4 = pm.getCard() != null ? pm.getCard().getLast4() : null;
+        upsertSavedCardAsDefault(wallet, paymentMethodId, brand, last4);
+        walletRepository.save(wallet);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("paymentMethodId", paymentMethodId);
+        out.put("brand", brand);
+        out.put("last4", last4);
+        return out;
     }
 
     // ─── Saved cards (multiple per wallet) ──────────────────────────────────

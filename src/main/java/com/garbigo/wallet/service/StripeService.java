@@ -12,6 +12,7 @@ import com.stripe.model.PaymentMethod;
 import com.stripe.model.Payout;
 import com.stripe.model.SetupIntent;
 import com.stripe.model.Transfer;
+import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.AccountCreateParams;
 import com.stripe.param.AccountLinkCreateParams;
@@ -21,6 +22,7 @@ import com.stripe.param.PaymentMethodDetachParams;
 import com.stripe.param.PayoutCreateParams;
 import com.stripe.param.SetupIntentCreateParams;
 import com.stripe.param.TransferCreateParams;
+import com.stripe.param.checkout.SessionCreateParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -102,6 +104,59 @@ public class StripeService {
             return stripeClient.v1().paymentMethods().retrieve(paymentMethodId);
         } catch (StripeException e) {
             throw new RuntimeException("Failed to retrieve Stripe PaymentMethod " + paymentMethodId + ": " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Opens Stripe's own page for saving a card. The person types the card on Stripe's site, so card details never touch
+     * this service and nothing here is in PCI scope. The card is attached to the customer when the page is completed.
+     */
+    public Session createCardSetupSession(String customerId, String userId, String successUrl, String cancelUrl) {
+        try {
+            SessionCreateParams params = SessionCreateParams.builder()
+                    .setMode(SessionCreateParams.Mode.SETUP)
+                    .setCustomer(customerId)
+                    .addPaymentMethodType(SessionCreateParams.PaymentMethodType.CARD)
+                    .setSuccessUrl(successUrl)
+                    .setCancelUrl(cancelUrl)
+                    .putMetadata("user_id", userId)
+                    .setSetupIntentData(SessionCreateParams.SetupIntentData.builder().putMetadata("user_id", userId).build())
+                    .build();
+            Session session = stripeClient.v1().checkout().sessions().create(params);
+            log.info("Stripe card setup page created: id={} customerId={}", session.getId(), customerId);
+            return session;
+        } catch (StripeException e) {
+            throw new RuntimeException("Failed to open the Stripe card page: " + e.getMessage(), e);
+        }
+    }
+
+    public Session retrieveCheckoutSession(String sessionId) {
+        try {
+            return stripeClient.v1().checkout().sessions().retrieve(sessionId);
+        } catch (StripeException e) {
+            throw new RuntimeException("Failed to check the Stripe card page " + sessionId + ": " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Saves a card by confirming a SetupIntent with one of Stripe's test PaymentMethods, as if the person had typed it.
+     * Stripe refuses the test tokens with a live key, so this cannot move or save a real card. A card that Stripe
+     * declines comes back as a message the app can show.
+     */
+    public SetupIntent confirmTestSetupIntent(String customerId, String testPaymentMethod) {
+        try {
+            SetupIntentCreateParams params = SetupIntentCreateParams.builder()
+                    .setCustomer(customerId)
+                    .addPaymentMethodType("card")
+                    .setPaymentMethod(testPaymentMethod)
+                    .setConfirm(true)
+                    .setUsage(SetupIntentCreateParams.Usage.OFF_SESSION)
+                    .build();
+            SetupIntent intent = stripeClient.v1().setupIntents().create(params);
+            log.info("Stripe test card confirmed: id={} status={} customerId={}", intent.getId(), intent.getStatus(), customerId);
+            return intent;
+        } catch (StripeException e) {
+            throw new RuntimeException("Stripe did not accept that test card: " + e.getMessage(), e);
         }
     }
 
