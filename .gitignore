@@ -35,3 +35,8 @@ build/
 # Ignore all .env files anywhere in the repo (but NOT .env.example —
 # that's a template with placeholder values and should stay committed)
 **/.env
+
+# Deploy kit: real settings stay out of Git
+.env
+deploy/env/*.env
+!deploy/env/*.env.example

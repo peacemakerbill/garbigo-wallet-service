@@ -658,3 +658,13 @@ Never commit secrets. Keep keys in `.env` files that are ignored by git, and sha
 [![GitHub](https://img.shields.io/badge/GitHub-peacemakerbill-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/peacemakerbill)
 
 Questions, bug reports and ideas are welcome as [issues](https://github.com/peacemakerbill/garbigo-wallet-service/issues).
+
+<!-- deploy-kit:begin -->
+## Deploy
+
+Runs the same way on Coolify (self hosted), Docker Compose, Render, Heroku, Fly.io and Railway. The step by step guide is [deploy/README.md](deploy/README.md); every setting is in [deploy/env/production.env.example](deploy/env/production.env.example). To run all Garbigo services together on Coolify, use `deploy/platform` in the [garbigo-ai-service](https://github.com/peacemakerbill/garbigo-ai-service) repository.
+
+```bash
+docker compose up --build        # local
+```
+<!-- deploy-kit:end -->

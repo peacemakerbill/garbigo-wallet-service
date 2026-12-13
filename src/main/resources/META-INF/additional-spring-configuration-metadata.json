@@ -437,6 +437,18 @@
 			"description": "Stripe Connect webhook signing secret (whsec_*) — verifies /payments/stripe/connect/webhook (account.updated, payout.paid, payout.failed on connected accounts). Created as a SEPARATE destination from stripe.webhook-secret above via Dashboard → Webhooks → new destination → 'Listen to events on Connected accounts' — Stripe does not deliver connected-account events to the platform webhook's destination."
 		},
 		{
+			"name": "stripe.card-setup.success-url",
+			"type": "java.lang.String",
+			"description": "Where Stripe's card page sends the browser after a card is saved. Leave empty to use this service's own thank you page. Set with STRIPE_CARD_SUCCESS_URL.",
+			"defaultValue": ""
+		},
+		{
+			"name": "stripe.card-setup.cancel-url",
+			"type": "java.lang.String",
+			"description": "Where Stripe's card page sends the browser when the person backs out of saving a card. Leave empty to use this service's own thank you page. Set with STRIPE_CARD_CANCEL_URL.",
+			"defaultValue": ""
+		},
+		{
 			"name": "paypal.client-id",
 			"type": "java.lang.String",
 			"description": "PayPal REST API client ID. Found in the PayPal Developer Dashboard under your app credentials."
@@ -592,6 +604,12 @@
 			"type": "java.lang.Integer",
 			"description": "Maximum retry attempts ExchangeRateService's scheduled refresh makes per currency pair before giving up on that pair for the current refresh cycle and moving on to the next.",
 			"defaultValue": 3
+		},
+		{
+			"name": "platform.environment",
+			"type": "java.lang.String",
+			"description": "Which deployment this is: development, sandbox, staging or production. Test-only tools, such as saving a Stripe test card in one tap, are switched off in production. When empty, the M-Pesa environment decides (sandbox means a test deployment, anything else means production). Set with APP_ENV.",
+			"defaultValue": ""
 		}
 	],
 	"hints": [
@@ -767,6 +785,27 @@
 				{
 					"value": "org.springframework.cloud.commons.util.InetUtils",
 					"description": "Suppresses hostname resolution warnings from Spring Cloud."
+				}
+			]
+		},
+		{
+			"name": "platform.environment.values",
+			"values": [
+				{
+					"value": "development",
+					"description": "A developer's own machine. Test-only tools are on."
+				},
+				{
+					"value": "sandbox",
+					"description": "A test deployment that talks to provider sandboxes. Test-only tools are on."
+				},
+				{
+					"value": "staging",
+					"description": "A rehearsal copy of production. Test-only tools are on."
+				},
+				{
+					"value": "production",
+					"description": "The live deployment. Test-only tools are switched off."
 				}
 			]
 		}
