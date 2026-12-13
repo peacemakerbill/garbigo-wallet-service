@@ -332,6 +332,49 @@ public class PaypalService {
         }
     }
 
+    /**
+     * What PayPal says about a payout batch. batchStatus is DENIED, PENDING, PROCESSING, SUCCESS or CANCELED. itemStatus is
+     * the status of the single payment inside it: SUCCESS, FAILED, PENDING, UNCLAIMED, RETURNED, ONHOLD, BLOCKED, REFUNDED
+     * or REVERSED. found is false when PayPal has no such batch.
+     */
+    public record PayoutInfo(boolean found, String batchStatus, String itemStatus, String transactionId, String error) {}
+
+    /** Read only, so it is safe to ask at any time. */
+    public PayoutInfo getPayoutStatus(String payoutBatchId) {
+        String token = getAccessToken();
+
+        Request request = new Request.Builder()
+                .url(baseUrl() + "/v1/payments/payouts/" + payoutBatchId + "?page_size=1")
+                .addHeader("Authorization", "Bearer " + token)
+                .get()
+                .build();
+
+        try (Response response = http.newCall(request).execute()) {
+            String responseBody = response.body().string();
+            if (response.code() == 404) {
+                return new PayoutInfo(false, "", "", null, null);
+            }
+            if (!response.isSuccessful()) {
+                throw new RuntimeException("PayPal payout lookup failed (" + response.code() + "): " + responseBody);
+            }
+            JsonNode node = objectMapper.readTree(responseBody);
+            String batchStatus = node.path("batch_header").path("batch_status").asString("");
+            JsonNode items = node.path("items");
+            String itemStatus = "";
+            String transactionId = null;
+            String error = null;
+            if (items.size() > 0) {
+                JsonNode item = items.get(0);
+                itemStatus = item.path("transaction_status").asString("");
+                transactionId = item.path("transaction_id").asString(null);
+                error = item.path("errors").path("message").asString(null);
+            }
+            return new PayoutInfo(true, batchStatus, itemStatus, transactionId, error);
+        } catch (Exception e) {
+            throw new RuntimeException("PayPal payout lookup failed: " + e.getMessage(), e);
+        }
+    }
+
     public CaptureResult getOrder(String orderId) {
         String token = getAccessToken();
 

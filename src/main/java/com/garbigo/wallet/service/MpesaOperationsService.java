@@ -51,6 +51,7 @@ public class MpesaOperationsService {
     private final IdempotencyService idempotencyService;
     private final GatewayBalanceSnapshotService gatewayBalanceSnapshotService;
     private final MongoTemplate mongoTemplate;
+    private final MpesaDisbursementService mpesaDisbursementService;
 
     // ─── Account Balance ─────────────────────────────────────────────────────
 
@@ -169,6 +170,36 @@ public class MpesaOperationsService {
 
         if (op.getType() == MpesaOperationType.ACCOUNT_BALANCE) {
             saveRealAccountBalanceSnapshot(op, resultDesc, resultParameters);
+        }
+
+        if (op.getType() == MpesaOperationType.TRANSACTION_STATUS) {
+            applyTransactionStatusToWithdrawal(op, resultParameters);
+        }
+    }
+
+    /**
+     * A Transaction Status query asked about a withdrawal whose own result never arrived. Safaricom's answer names the
+     * transaction's final state, and only an exact Completed or Failed settles anything. Any other wording leaves the
+     * withdrawal pending for the support team, because closing a payout on a guess could leave money paid out but not debited.
+     */
+    private void applyTransactionStatusToWithdrawal(MpesaOperation op, Map<String, Object> resultParameters) {
+        Object original = op.getRequestSummary() == null ? null : op.getRequestSummary().get("originalConversationId");
+        Object status = resultParameters == null ? null : resultParameters.get("TransactionStatus");
+        if (original == null || status == null || original.toString().isBlank()) {
+            return;
+        }
+        String word = status.toString().trim();
+        Object receipt = resultParameters.get("ReceiptNo");
+        String receiptNo = receipt == null ? null : receipt.toString();
+        if ("Completed".equalsIgnoreCase(word)) {
+            mpesaDisbursementService.completeMpesaDisbursement(original.toString(), true,
+                    "Confirmed by a Transaction Status query", receiptNo);
+        } else if ("Failed".equalsIgnoreCase(word)) {
+            Object reason = resultParameters.get("ReasonType");
+            mpesaDisbursementService.completeMpesaDisbursement(original.toString(), false,
+                    reason == null ? "Safaricom reports that this payout failed" : reason.toString(), receiptNo);
+        } else {
+            log.info("M-Pesa Transaction Status for {} says '{}' — leaving the withdrawal pending", original, word);
         }
     }
 

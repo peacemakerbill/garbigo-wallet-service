@@ -70,6 +70,19 @@ public class UserReconciliationService {
     /** PayPal not knowing an order at all is closed after this long, which leaves time for its lookup to catch up. */
     private static final long PAYPAL_UNKNOWN_ORDER_MINUTES = 30;
 
+    /** A card page that was opened and never completed holds nothing. Stripe has no later window to wait for. */
+    private static final long STRIPE_ABANDON_MINUTES = 30;
+
+    /** A card that asked for the bank's confirmation (3-D Secure) and never got it. */
+    private static final long STRIPE_BANK_CONFIRMATION_MINUTES = 60;
+
+    /** Safaricom still not answering about a prompt this long after it was sent. Its prompts last about a minute. */
+    private static final long MPESA_UNANSWERED_MINUTES = 120;
+
+    /** Mobile money that was never approved on the phone, and crypto that never arrived, are closed after a day. */
+    private static final long MOBILE_MONEY_EXPIRE_MINUTES = 24 * 60;
+    private static final long CRYPTO_EXPIRE_MINUTES = 24 * 60;
+
     private final Map<String, Long> lastChecked = new ConcurrentHashMap<>();
 
     private final DepositRepository depositRepository;
@@ -82,6 +95,8 @@ public class UserReconciliationService {
     private final StripeDepositService stripeDepositService;
     private final PaypalService paypalService;
     private final PaypalDepositService paypalDepositService;
+    private final PaypalDisbursementService paypalDisbursementService;
+    private final StripeDisbursementService stripeDisbursementService;
     private final FlutterwaveService flutterwaveService;
     private final FlutterwaveDepositService flutterwaveDepositService;
     private final FlutterwaveDisbursementService flutterwaveDisbursementService;
@@ -124,11 +139,11 @@ public class UserReconciliationService {
         Waiting waiting;
         try {
             waiting = switch (provider) {
-                case "MPESA" -> Waiting.of(checkMpesaDeposit(deposit));
-                case "STRIPE" -> Waiting.of(checkStripeDeposit(deposit, userId));
+                case "MPESA" -> checkMpesaDeposit(deposit);
+                case "STRIPE" -> checkStripeDeposit(deposit, userId);
                 case "PAYPAL" -> checkPaypalDeposit(deposit, userId);
-                case "FLUTTERWAVE" -> Waiting.of(checkFlutterwaveDeposit(deposit));
-                case "NOWPAYMENTS" -> Waiting.of(checkNowPaymentsDeposit(deposit));
+                case "FLUTTERWAVE" -> checkFlutterwaveDeposit(deposit);
+                case "NOWPAYMENTS" -> checkNowPaymentsDeposit(deposit);
                 default -> Waiting.of("Checking " + provider + " deposits is not supported yet. The support team reviews them.");
             };
         } catch (Exception e) {
@@ -185,6 +200,9 @@ public class UserReconciliationService {
                 if ("succeeded".equals(status) || "processing".equals(status)) {
                     return runDepositCheck(deposit, userId);
                 }
+                if (intent != null) {
+                    stripeService.cancelPaymentIntent(intent.getId());
+                }
                 stripeDepositService.markStripeTransactionFailed(deposit.getReference(), CANCELLED_BY_USER);
             } else {
                 return pending("This kind of deposit cannot be cancelled here. It settles by itself once "
@@ -198,10 +216,19 @@ public class UserReconciliationService {
         return new Outcome("FAILED", "Deposit cancelled. Nothing was taken from your " + label(provider) + " account.", true);
     }
 
-    private String checkMpesaDeposit(Deposit deposit) {
+    private Waiting checkMpesaDeposit(Deposit deposit) {
         MpesaService.StkQueryResult answer = mpesaService.queryStkPushStatus(deposit.getReference());
         if (!answer.answered()) {
-            return "Safaricom has not finished with this prompt yet (" + answer.message() + "). Try again in a minute.";
+            // Safaricom's prompts last about a minute. A prompt it still cannot answer about after hours was never completed,
+            // but only when Safaricom itself could be reached, so a network fault on our side never closes a deposit.
+            if (answer.reachable() && ageMinutes(deposit) >= MPESA_UNANSWERED_MINUTES) {
+                mpesaDepositService.markStkTransactionFailed(deposit.getReference(),
+                        expired("Safaricom has no completed payment for this M-Pesa prompt. If M-Pesa did take money from "
+                                + "you, send the M-Pesa message to support and it will be credited."));
+                return null;
+            }
+            return new Waiting("Safaricom has not finished with this prompt yet (" + answer.message() + "). If the prompt is "
+                    + "still on your phone, enter your PIN, then check again in a minute.", null, false);
         }
         if ("0".equals(answer.resultCode())) {
             Wallet wallet = walletRepository.findById(deposit.getWalletId()).orElse(null);
@@ -212,31 +239,94 @@ public class UserReconciliationService {
                     "CHECKED-" + deposit.getReference(), phone);
         } else {
             mpesaDepositService.markStkTransactionFailed(deposit.getReference(),
-                    answer.message().isBlank() ? "Safaricom result code " + answer.resultCode() : answer.message());
+                    plainMpesaReason(answer.resultCode(), answer.message()));
         }
         return null;
     }
 
-    private String checkStripeDeposit(Deposit deposit, String userId) {
+    /** Safaricom's own wording is for developers. These are the results a person can act on, in words they can. */
+    private static String plainMpesaReason(String code, String description) {
+        String known = switch (code == null ? "" : code) {
+            case "1" -> "Your M-Pesa balance was too low for this payment.";
+            case "1001" -> "Another M-Pesa transaction was in progress on this phone. Wait a moment and try again.";
+            case "1019" -> "The M-Pesa transaction expired before it was completed.";
+            case "1032" -> "You cancelled the M-Pesa prompt on your phone.";
+            case "1037" -> "The M-Pesa prompt was not answered in time. Check that your phone has network and try again.";
+            case "2001" -> "The wrong M-Pesa PIN was entered.";
+            default -> null;
+        };
+        if (known != null) {
+            return known + " No money was taken.";
+        }
+        return description == null || description.isBlank() ? "Safaricom result code " + code : description;
+    }
+
+    private Waiting checkStripeDeposit(Deposit deposit, String userId) {
         Wallet wallet = walletRepository.findByUserId(userId).orElse(null);
         String customerId = wallet == null ? null : wallet.getStripeCustomerId();
-        if (customerId == null) {
-            return "Stripe has no payment for this deposit.";
-        }
-        PaymentIntent intent = stripeService.findPaymentIntentByReference(customerId, deposit.getReference());
+        long age = ageMinutes(deposit);
+        PaymentIntent intent = customerId == null ? null
+                : stripeService.findPaymentIntentByReference(customerId, deposit.getReference());
+
         if (intent == null) {
-            return "Stripe has no payment for this deposit yet. The card page may not have been finished.";
+            if (age >= STRIPE_ABANDON_MINUTES) {
+                stripeDepositService.markStripeTransactionFailed(deposit.getReference(),
+                        expired("The card page was never completed, so no payment was made. Start a new deposit to try again."));
+                return null;
+            }
+            return new Waiting("Stripe has no payment for this deposit yet. If the card page was closed, nothing has been "
+                    + "taken. Finish it on the card page, or cancel it.", null, true);
         }
-        String status = intent.getStatus();
-        if ("succeeded".equals(status)) {
-            stripeDepositService.confirmStripeDeposit(intent.getId(), userId);
-            return null;
+
+        String status = String.valueOf(intent.getStatus());
+        switch (status) {
+            case "succeeded" -> {
+                stripeDepositService.confirmStripeDeposit(intent.getId(), userId);
+                return null;
+            }
+            case "canceled" -> {
+                stripeDepositService.markStripeTransactionFailed(deposit.getReference(),
+                        "Stripe cancelled this payment. Nothing was taken from your card.");
+                return null;
+            }
+            case "processing" -> {
+                return new Waiting("Your bank is still processing this card payment. This can take a few minutes, and it is "
+                        + "credited as soon as the bank confirms it.", null, false);
+            }
+            case "requires_payment_method" -> {
+                var error = intent.getLastPaymentError();
+                if (error != null) {
+                    String why = error.getMessage() == null || error.getMessage().isBlank()
+                            ? "The card was declined." : error.getMessage();
+                    stripeService.cancelPaymentIntent(intent.getId());
+                    stripeDepositService.markStripeTransactionFailed(deposit.getReference(),
+                            "The card payment did not go through: " + why + " Nothing was taken. Try another card.");
+                    return null;
+                }
+                if (age >= STRIPE_ABANDON_MINUTES) {
+                    stripeService.cancelPaymentIntent(intent.getId());
+                    stripeDepositService.markStripeTransactionFailed(deposit.getReference(),
+                            expired("No card was entered, so no payment was made. Start a new deposit to try again."));
+                    return null;
+                }
+                return new Waiting("Stripe is waiting for card details. If the card page was closed, nothing has been taken. "
+                        + "Finish it on the card page, or cancel it.", null, true);
+            }
+            case "requires_action", "requires_confirmation" -> {
+                if (age >= STRIPE_BANK_CONFIRMATION_MINUTES) {
+                    stripeService.cancelPaymentIntent(intent.getId());
+                    stripeDepositService.markStripeTransactionFailed(deposit.getReference(),
+                            expired("Your bank's confirmation step was never completed, so the card was not charged. "
+                                    + "Start a new deposit to try again."));
+                    return null;
+                }
+                return new Waiting("Your bank asked you to confirm this card payment and it has not been confirmed yet. "
+                        + "Complete the bank's confirmation, then check again, or cancel it.", null, true);
+            }
+            default -> {
+                return new Waiting("Stripe says this payment is " + status.replace('_', ' ') + ".", null, false);
+            }
         }
-        if ("canceled".equals(status)) {
-            stripeDepositService.markStripeTransactionFailed(deposit.getReference(), "Stripe cancelled this payment");
-            return null;
-        }
-        return "Stripe says this payment is still " + String.valueOf(status).replace('_', ' ') + ".";
     }
 
     /**
@@ -250,7 +340,7 @@ public class UserReconciliationService {
         if (!info.found()) {
             if (age >= PAYPAL_UNKNOWN_ORDER_MINUTES) {
                 paypalDepositService.markPaypalTransactionFailed(deposit.getReference(),
-                        "PayPal has no record of this payment, so it was closed. Nothing was taken. Start a new deposit to try again.");
+                        expired("PayPal has no record of this payment. Nothing was taken. Start a new deposit to try again."));
                 return null;
             }
             return new Waiting("PayPal does not show this payment yet. Give it a few minutes and check again.", null, true);
@@ -271,8 +361,8 @@ public class UserReconciliationService {
         // CREATED or PAYER_ACTION_REQUIRED: the payer has not approved it, so no money has moved.
         if (age >= paypalApprovalWindowMinutes) {
             paypalDepositService.markPaypalTransactionFailed(deposit.getReference(),
-                    "This PayPal payment was never approved and has now expired. Nothing was taken from your PayPal account. "
-                            + "Start a new deposit to try again.");
+                    expired("This PayPal payment was never approved in time. Nothing was taken from your PayPal account. "
+                            + "Start a new deposit to try again."));
             return null;
         }
         long left = Math.max(1, paypalApprovalWindowMinutes - age);
@@ -281,49 +371,100 @@ public class UserReconciliationService {
                 + "automatically after that.", info.approveUrl(), true);
     }
 
-    private String checkFlutterwaveDeposit(Deposit deposit) {
+    private Waiting checkFlutterwaveDeposit(Deposit deposit) {
+        long age = ageMinutes(deposit);
         String chargeId = deposit.getProviderReference();
         if (chargeId == null || chargeId.isBlank()) {
-            return "Flutterwave has not given this charge an id yet.";
+            if (age >= MOBILE_MONEY_EXPIRE_MINUTES) {
+                flutterwaveDepositService.markFlutterwaveTransactionFailed(deposit.getReference(),
+                        expired("Flutterwave never started this charge, so nothing was taken. Start a new deposit to try again."));
+                return null;
+            }
+            return new Waiting("Flutterwave has not given this charge an id yet. Give it a few minutes and check again.", null, false);
         }
         FlutterwaveService.VerifyResult result = flutterwaveService.verifyChargeById(chargeId);
-        String status = result.status() == null ? "" : result.status().toLowerCase();
+        if (result.status() == null) {
+            return new Waiting("Flutterwave could not be reached just now. Try again in a minute.", null, false);
+        }
+        String status = result.status().toLowerCase();
         if (result.success()) {
             flutterwaveDepositService.creditWalletFromFlutterwaveCallback(deposit.getReference(), chargeId);
             return null;
         }
-        if ("failed".equals(status)) {
+        if (java.util.List.of("failed", "cancelled", "canceled", "timeout", "expired").contains(status)) {
             flutterwaveDepositService.markFlutterwaveTransactionFailed(deposit.getReference(),
-                    "Flutterwave reports that the charge failed");
+                    "Flutterwave reports that the charge did not go through (" + status + "). Nothing was taken from your "
+                            + "mobile money account.");
             return null;
         }
-        return "Flutterwave says this charge is " + (status.isBlank() ? "not confirmed yet" : status) + ".";
+        if (age >= MOBILE_MONEY_EXPIRE_MINUTES) {
+            flutterwaveDepositService.markFlutterwaveTransactionFailed(deposit.getReference(),
+                    expired("The charge was never approved on your phone. Nothing was taken. Start a new deposit to try again."));
+            return null;
+        }
+        return new Waiting("Flutterwave is waiting for you to approve this charge on your phone. Check for the prompt, "
+                + "approve it, then check again.", null, false);
     }
 
-    private String checkNowPaymentsDeposit(Deposit deposit) {
+    private Waiting checkNowPaymentsDeposit(Deposit deposit) {
+        long age = ageMinutes(deposit);
         String paymentId = deposit.getProviderReference();
         if (paymentId == null || paymentId.isBlank()) {
-            return "NOWPayments has not given this payment an id yet.";
+            if (age >= CRYPTO_EXPIRE_MINUTES) {
+                nowPaymentsDepositService.markNowPaymentsTransactionFailed(deposit.getReference(),
+                        expired("No crypto payment was ever started for this deposit. Start a new deposit to try again."));
+                return null;
+            }
+            return new Waiting("NOWPayments has not given this payment an id yet. Give it a few minutes and check again.", null, false);
         }
         NowPaymentsService.PaymentStatusResult result = nowPaymentsService.getPaymentStatus(paymentId);
         if (!result.success()) {
-            return "NOWPayments could not be asked just now. Try again in a minute.";
+            return new Waiting("NOWPayments could not be asked just now. Try again in a minute.", null, false);
         }
         String status = result.paymentStatus() == null ? "" : result.paymentStatus();
-        if ("finished".equals(status)) {
-            nowPaymentsDepositService.creditWalletFromNowPaymentsCallback(deposit.getReference(), paymentId);
-            return null;
+        switch (status) {
+            case "finished" -> {
+                nowPaymentsDepositService.creditWalletFromNowPaymentsCallback(deposit.getReference(), paymentId);
+                return null;
+            }
+            case "failed" -> {
+                nowPaymentsDepositService.markNowPaymentsTransactionFailed(deposit.getReference(),
+                        "NOWPayments reports that this crypto payment failed. If you sent crypto, contact support with your transaction id.");
+                return null;
+            }
+            case "expired" -> {
+                nowPaymentsDepositService.markNowPaymentsTransactionFailed(deposit.getReference(),
+                        "The crypto payment window closed before the full amount arrived. If you sent crypto, contact support "
+                                + "with your transaction id.");
+                return null;
+            }
+            case "refunded" -> {
+                nowPaymentsDepositService.markNowPaymentsTransactionFailed(deposit.getReference(),
+                        "NOWPayments refunded this crypto payment, so it was not credited.");
+                return null;
+            }
+            case "partially_paid" -> {
+                nowPaymentsDepositService.flagNowPaymentsPartialPayment(deposit.getReference(), paymentId);
+                return Waiting.of("NOWPayments received only part of the amount. The support team will review it.");
+            }
+            case "waiting" -> {
+                if (age >= CRYPTO_EXPIRE_MINUTES) {
+                    nowPaymentsDepositService.markNowPaymentsTransactionFailed(deposit.getReference(),
+                            expired("No crypto arrived for this deposit. If you sent crypto later, it is credited when "
+                                    + "NOWPayments confirms it."));
+                    return null;
+                }
+                return new Waiting("NOWPayments is waiting for your crypto to arrive at the address shown on the deposit. "
+                        + "Nothing has been received yet.", null, false);
+            }
+            case "confirming", "confirmed", "sending" -> {
+                return new Waiting("NOWPayments has received your crypto and is confirming it on the blockchain. This can "
+                        + "take a while, and it is credited automatically once confirmed.", null, false);
+            }
+            default -> {
+                return new Waiting("NOWPayments says this payment is " + (status.isBlank() ? "not confirmed yet" : status.replace('_', ' ')) + ".", null, false);
+            }
         }
-        if ("failed".equals(status) || "expired".equals(status) || "refunded".equals(status)) {
-            nowPaymentsDepositService.markNowPaymentsTransactionFailed(deposit.getReference(),
-                    "NOWPayments reported status=" + status);
-            return null;
-        }
-        if ("partially_paid".equals(status)) {
-            nowPaymentsDepositService.flagNowPaymentsPartialPayment(deposit.getReference(), paymentId);
-            return "NOWPayments received only part of the amount. The support team will review it.";
-        }
-        return "NOWPayments says this payment is " + (status.isBlank() ? "not confirmed yet" : status.replace('_', ' ')) + ".";
     }
 
     // ─── Withdrawals ─────────────────────────────────────────────────────────
@@ -344,7 +485,24 @@ public class UserReconciliationService {
         if (tooSoon("W:" + disbursementId)) {
             return pending("This was checked a moment ago. Give it a few seconds and try again.");
         }
+        return runWithdrawalCheck(d, userId);
+    }
 
+    /** The same check without the ownership test or the cooldown, for the background sweep. */
+    public Outcome sweepWithdrawal(Disbursement d) {
+        if (d.getStatus() != DisbursementStatus.PENDING || d.getUserId() == null) {
+            return new Outcome(String.valueOf(d.getStatus()), "Already settled.", false);
+        }
+        return runWithdrawalCheck(d, d.getUserId());
+    }
+
+    /**
+     * A withdrawal is never closed because it is old. The wallet is only charged when the provider confirms the money was
+     * sent, so a pending withdrawal has not touched the wallet, and closing one on a guess could leave money paid out and
+     * never charged. Only the provider's own answer settles it.
+     */
+    private Outcome runWithdrawalCheck(Disbursement d, String userId) {
+        String disbursementId = d.getId();
         String provider = d.getProvider() == null ? "" : d.getProvider().toUpperCase();
         String waiting;
         try {
@@ -352,10 +510,8 @@ public class UserReconciliationService {
                 case "FLUTTERWAVE" -> checkFlutterwaveWithdrawal(d);
                 case "NOWPAYMENTS" -> checkNowPaymentsWithdrawal(d);
                 case "MPESA" -> askSafaricomAboutWithdrawal(userId, d);
-                case "PAYPAL" -> "PayPal reports payouts to us by notification only, and we cannot ask it. If this stays "
-                        + "pending, the support team will check it.";
-                case "STRIPE" -> "Stripe reports payouts to us by notification only, and we cannot ask it. If this stays "
-                        + "pending, the support team will check it.";
+                case "PAYPAL" -> checkPaypalWithdrawal(d);
+                case "STRIPE" -> checkStripeWithdrawal(d);
                 default -> "Checking " + provider + " withdrawals is not supported yet. The support team reviews them.";
             };
         } catch (Exception e) {
@@ -372,6 +528,75 @@ public class UserReconciliationService {
                     ? after.getFailureReason() : label(provider) + " reports that this withdrawal failed.", true);
         }
         return pending(waiting != null ? waiting : label(provider) + " has not confirmed this withdrawal yet.");
+    }
+
+    private String checkPaypalWithdrawal(Disbursement d) {
+        String batchId = d.getProviderReference();
+        if (batchId == null || batchId.isBlank()) {
+            return "PayPal has not given this payout an id yet.";
+        }
+        PaypalService.PayoutInfo info = paypalService.getPayoutStatus(batchId);
+        if (!info.found()) {
+            return "PayPal does not show this payout yet. Give it a few minutes and check again.";
+        }
+        String batch = info.batchStatus() == null ? "" : info.batchStatus().toUpperCase();
+        String item = info.itemStatus() == null ? "" : info.itemStatus().toUpperCase();
+
+        if ("SUCCESS".equals(item)) {
+            paypalDisbursementService.completePaypalDisbursement(batchId, "SUCCESS", info.transactionId(), null);
+            return null;
+        }
+        if (java.util.List.of("FAILED", "BLOCKED", "RETURNED", "REFUNDED", "REVERSED").contains(item)) {
+            paypalDisbursementService.completePaypalDisbursement(batchId, item, info.transactionId(),
+                    info.error() != null ? info.error() : "PayPal reports that this payout was " + item.toLowerCase() + ".");
+            return null;
+        }
+        if ("DENIED".equals(batch) || "CANCELED".equals(batch)) {
+            paypalDisbursementService.completePaypalDisbursement(batchId, batch, null,
+                    "PayPal " + (batch.equals("DENIED") ? "denied" : "cancelled") + " this payout.");
+            return null;
+        }
+        if ("UNCLAIMED".equals(item)) {
+            return "PayPal sent the money, but the PayPal account it was sent to has not accepted it yet. It is charged to "
+                    + "your wallet once PayPal confirms it. PayPal returns it after 30 days if it is never claimed.";
+        }
+        if ("ONHOLD".equals(item)) {
+            return "PayPal has put this payout on hold for a review. It is charged to your wallet if PayPal releases it.";
+        }
+        return "PayPal is still processing this payout" + (batch.isBlank() ? "." : " (" + batch.toLowerCase() + ").");
+    }
+
+    private String checkStripeWithdrawal(Disbursement d) {
+        String payoutId = d.getProviderReference();
+        if (payoutId == null || payoutId.isBlank()) {
+            return "Stripe has not given this payout an id yet.";
+        }
+        Wallet wallet = d.getWalletId() == null ? null : walletRepository.findById(d.getWalletId()).orElse(null);
+        String accountId = wallet == null ? null : wallet.getStripeConnectedAccountId();
+        if (accountId == null || accountId.isBlank()) {
+            return "This wallet has no Stripe payout account on record, so Stripe cannot be asked. The support team will check it.";
+        }
+        StripeService.ConnectPayoutStatus payout = stripeService.getConnectPayoutStatus(accountId, payoutId);
+        String status = payout.status() == null ? "" : payout.status();
+        switch (status) {
+            case "paid" -> {
+                stripeDisbursementService.completeStripeConnectDisbursement(payoutId, true, null);
+                return null;
+            }
+            case "failed", "canceled" -> {
+                String why = payout.failureMessage() != null && !payout.failureMessage().isBlank()
+                        ? payout.failureMessage() : "Stripe " + (status.equals("failed") ? "could not complete" : "cancelled") + " this payout.";
+                stripeDisbursementService.completeStripeConnectDisbursement(payoutId, false, why);
+                return null;
+            }
+            case "pending", "in_transit" -> {
+                return "Stripe is sending this payout to your bank (" + status.replace('_', ' ') + "). Bank payouts can take "
+                        + "a few business days, and it is charged to your wallet once Stripe confirms it was paid.";
+            }
+            default -> {
+                return "Stripe says this payout is " + (status.isBlank() ? "not confirmed yet" : status.replace('_', ' ')) + ".";
+            }
+        }
     }
 
     private String checkFlutterwaveWithdrawal(Disbursement d) {
@@ -430,8 +655,8 @@ public class UserReconciliationService {
         request.setRemarks("Customer status check");
         var ack = mpesaOperationsService.queryTransactionStatus("user:" + userId, request);
         return ack != null && ack.isSuccess()
-                ? "Safaricom has been asked about this payout. Its answer arrives by notification, so check again in a "
-                        + "minute. If it stays pending, the support team will settle it."
+                ? "Safaricom has been asked about this payout. Its answer arrives by notification and settles the "
+                        + "withdrawal when it does, so check again in a minute. If it stays pending, the support team will settle it."
                 : "Safaricom could not be asked just now. Try again in a minute.";
     }
 
@@ -448,6 +673,14 @@ public class UserReconciliationService {
     }
 
     private static final String CANCELLED_BY_USER = "You cancelled this deposit before paying.";
+
+    /**
+     * The reason on a deposit closed only because it waited too long. The word at the start marks it, so that money which does
+     * arrive later for such a deposit is still credited (see Deposit.closedByTimeout).
+     */
+    private static String expired(String detail) {
+        return "Expired. " + detail;
+    }
 
     private static long ageMinutes(Deposit deposit) {
         return deposit.getCreatedAt() == null ? 0 : Duration.between(deposit.getCreatedAt(), LocalDateTime.now()).toMinutes();

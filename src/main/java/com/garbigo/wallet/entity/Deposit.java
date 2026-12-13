@@ -101,4 +101,13 @@ public class Deposit {
 
     @CreatedDate
     private LocalDateTime createdAt;
+
+    /**
+     * True when this record was closed as failed only because it waited too long (an old sweep's "Abandoned" or the reconciler's
+     * "Expired"), not because the provider said it failed. Money that arrives later for such a record is still credited.
+     */
+    public boolean closedByTimeout() {
+        return status == DepositStatus.FAILED && failureReason != null
+                && (failureReason.startsWith("Expired") || failureReason.startsWith("Abandoned"));
+    }
 }

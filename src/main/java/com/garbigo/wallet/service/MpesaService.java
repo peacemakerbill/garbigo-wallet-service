@@ -122,7 +122,11 @@ public class MpesaService {
      * When answered is true, resultCode is Safaricom's own: "0" is paid, anything else (1032 cancelled, 1037 timed out,
      * 1 not enough money, 2001 wrong PIN) is a payment that did not happen.
      */
-    public record StkQueryResult(boolean answered, String resultCode, String message) {}
+    public record StkQueryResult(boolean answered, String resultCode, String message, boolean reachable) {
+        public StkQueryResult(boolean answered, String resultCode, String message) {
+            this(answered, resultCode, message, true);
+        }
+    }
 
     public StkQueryResult queryStkPushStatus(String checkoutRequestId) {
         String token     = getAccessToken();
@@ -154,7 +158,7 @@ public class MpesaService {
             return new StkQueryResult(true, resultCode, node.path("ResultDesc").asString(""));
         } catch (Exception e) {
             log.error("STK Push query failed: checkoutRequestId={}", checkoutRequestId, e);
-            return new StkQueryResult(false, null, "Safaricom could not be reached: " + e.getMessage());
+            return new StkQueryResult(false, null, "Safaricom could not be reached: " + e.getMessage(), false);
         }
     }
 

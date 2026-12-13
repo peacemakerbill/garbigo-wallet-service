@@ -20,12 +20,10 @@ import com.stripe.model.checkout.Session;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -523,6 +521,7 @@ public class StripeDepositService {
         walletRepository.save(wallet);
 
         deposit.setStatus(DepositStatus.SUCCESS);
+        deposit.setFailureReason(null);
         deposit.setAmount(amount);
         deposit.setCurrency(resolveCurrency(currency));
         deposit.setProviderReference(paymentIntentId);
@@ -618,47 +617,6 @@ public class StripeDepositService {
             walletRepository.save(wallet);
             log.info("Stripe card saved via webhook: customerId={} paymentMethodId={}", stripeCustomerId, paymentMethodId);
         }, () -> log.warn("setup_intent.succeeded webhook: no wallet found for customerId={}", stripeCustomerId));
-    }
-
-    // ─── Stuck-deposit sweeper (Stripe only — abandoned card collection) ────
-
-    /**
-     * Auto-fails Stripe deposits that have sat PENDING beyond the cutoff.
-     * markStripeTransactionFailed above only fires on an EXPLICIT decline
-     * (payment_intent.payment_failed) — a user who opens the card widget
-     * and simply closes the app never triggers that webhook at all, since
-     * nothing was actually attempted on Stripe's side. Without this, that
-     * deposit would sit PENDING forever with no terminal state.
-     *
-     * Safe to auto-fail here — unlike DisbursementService.
-     * flagStuckDisbursements, which only logs and never auto-resolves
-     * (because money may already have moved for a disbursement) — since
-     * the wallet is never credited for a PENDING deposit in the first
-     * place (see initiateStripeDeposit). If a payment genuinely succeeded
-     * but the webhook was somehow missed, confirmStripeDeposit can still
-     * reconcile it manually after the fact; auto-failing here doesn't
-     * foreclose that.
-     *
-     * Now a real provider-filtered query (findByProviderAndStatusAndCreatedAtBefore)
-     * instead of the previous string-prefix matching against
-     * Transaction.description — Deposit has a genuine provider field.
-     */
-    @Scheduled(fixedDelay = 15 * 60 * 1000)
-    public void autoFailStuckStripeDeposits() {
-        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(30);
-        List<Deposit> stuck = depositRepository
-                .findByProviderAndStatusAndCreatedAtBefore("STRIPE", DepositStatus.PENDING, cutoff);
-
-        for (Deposit deposit : stuck) {
-            deposit.setStatus(DepositStatus.FAILED);
-            deposit.setFailureReason("Abandoned — no confirmation within 30 minutes");
-            depositRepository.save(deposit);
-        }
-
-        if (!stuck.isEmpty()) {
-            log.warn("{} Stripe deposit(s) auto-failed after sitting PENDING beyond 30 minutes: {}",
-                    stuck.size(), stuck.stream().map(Deposit::getId).toList());
-        }
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────

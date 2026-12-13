@@ -138,6 +138,7 @@ public class MpesaDepositService {
         walletRepository.save(wallet);
 
         deposit.setStatus(DepositStatus.SUCCESS);
+        deposit.setFailureReason(null);
         deposit.setAmount(usdAmount);
         deposit.setCurrency(Currency.USD);
         deposit.setPriceAmount(amount);
@@ -169,6 +170,10 @@ public class MpesaDepositService {
     @Transactional
     public void markStkTransactionFailed(String checkoutRequestId, String resultDesc) {
         depositRepository.findByReference(checkoutRequestId).ifPresentOrElse(deposit -> {
+            if (deposit.getStatus() == DepositStatus.SUCCESS) {
+                log.warn("Ignoring failure result for already-completed STK push checkoutRequestId={}", checkoutRequestId);
+                return;
+            }
             deposit.setStatus(DepositStatus.FAILED);
             deposit.setFailureReason(resultDesc);
             depositRepository.save(deposit);

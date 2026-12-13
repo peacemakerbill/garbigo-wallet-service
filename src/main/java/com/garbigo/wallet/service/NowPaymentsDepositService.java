@@ -11,14 +11,11 @@ import com.garbigo.wallet.repository.DepositRepository;
 import com.garbigo.wallet.repository.WalletRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * NOWPayments (crypto) deposit business logic — mirrors
@@ -178,7 +175,7 @@ public class NowPaymentsDepositService {
             return;
         }
 
-        if (deposit.getStatus() == DepositStatus.FAILED) {
+        if (deposit.getStatus() == DepositStatus.FAILED && !deposit.closedByTimeout()) {
             log.warn("NOWPayments credit attempted for previously-failed orderId={} — ignoring, needs manual review", orderId);
             return;
         }
@@ -190,6 +187,7 @@ public class NowPaymentsDepositService {
         walletRepository.save(wallet);
 
         deposit.setStatus(DepositStatus.SUCCESS);
+        deposit.setFailureReason(null);
         deposit.setProviderReference(paymentId);
         String recipientName = userNameResolver.resolveNameSafely(wallet.getAccountNumber());
         deposit.setRecipientName(recipientName);
@@ -257,48 +255,5 @@ public class NowPaymentsDepositService {
             depositRepository.save(deposit);
             log.warn("NOWPayments partial payment flagged for manual review: orderId={} paymentId={}", orderId, paymentId);
         }, () -> log.warn("Partial payment callback for unknown NOWPayments orderId={}: paymentId={}", orderId, paymentId));
-    }
-
-    /**
-     * Mirrors StripeDepositService.autoFailStuckStripeDeposits — same
-     * reasoning: a customer who creates a payment (gets a deposit address)
-     * and then never actually sends anything — wrong network, changed
-     * their mind, walked away — triggers no webhook at all, since nothing
-     * happened on NOWPayments' side to report. Without this, that
-     * deposit sits PENDING forever with no terminal state.
-     *
-     * Safe to auto-fail here for the same reason Stripe's version is safe:
-     * the wallet is never credited for a PENDING deposit in the first
-     * place (see initiateNowPaymentsDeposit).
-     *
-     * CUTOFF DELIBERATELY LONGER than Stripe's 30 minutes — a card
-     * authorization resolves in seconds; a genuine crypto payment can
-     * legitimately take much longer to reach enough blockchain
-     * confirmations, especially for slower networks (Bitcoin) versus
-     * faster ones (TRC20/USDT, typically used in this integration).
-     * 90 minutes is a starting point, not a rigorously derived number —
-     * tighten or loosen based on which cryptocurrencies your users
-     * actually end up using once there's real usage data.
-     *
-     * Now a real provider-filtered query (findByProviderAndStatusAndCreatedAtBefore)
-     * instead of the previous string-prefix matching against
-     * Transaction.description — Deposit has a genuine provider field.
-     */
-    @Scheduled(fixedDelay = 15 * 60 * 1000)
-    public void autoFailStuckNowPaymentsDeposits() {
-        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(90);
-        List<Deposit> stuck = depositRepository
-                .findByProviderAndStatusAndCreatedAtBefore("NOWPAYMENTS", DepositStatus.PENDING, cutoff);
-
-        for (Deposit deposit : stuck) {
-            deposit.setStatus(DepositStatus.FAILED);
-            deposit.setFailureReason("Abandoned — no confirmation within 90 minutes");
-            depositRepository.save(deposit);
-        }
-
-        if (!stuck.isEmpty()) {
-            log.warn("{} NOWPayments deposit(s) auto-failed after sitting PENDING beyond 90 minutes: {}",
-                    stuck.size(), stuck.stream().map(Deposit::getId).toList());
-        }
     }
 }

@@ -224,7 +224,7 @@ public class FlutterwaveDepositService {
             return;
         }
 
-        if (deposit.getStatus() == DepositStatus.FAILED) {
+        if (deposit.getStatus() == DepositStatus.FAILED && !deposit.closedByTimeout()) {
             log.warn("Flutterwave credit attempted for previously-failed txRef={} — ignoring, needs manual review", txRef);
             return;
         }
@@ -236,6 +236,7 @@ public class FlutterwaveDepositService {
         walletRepository.save(wallet);
 
         deposit.setStatus(DepositStatus.SUCCESS);
+        deposit.setFailureReason(null);
         deposit.setProviderReference(providerReference);
         String recipientName = userNameResolver.resolveNameSafely(wallet.getAccountNumber());
         deposit.setRecipientName(recipientName);

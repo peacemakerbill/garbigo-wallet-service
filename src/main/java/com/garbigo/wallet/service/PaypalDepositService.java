@@ -237,6 +237,7 @@ public class PaypalDepositService {
         walletRepository.save(wallet);
 
         deposit.setStatus(DepositStatus.SUCCESS);
+        deposit.setFailureReason(null);
         deposit.setProviderReference(captureResult.captureId());
         String recipientName = userNameResolver.resolveNameSafely(wallet.getAccountNumber());
         deposit.setRecipientName(recipientName);

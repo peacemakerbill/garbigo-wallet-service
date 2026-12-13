@@ -317,6 +317,30 @@ public class StripeService {
         }
     }
 
+    /** Cancels a payment that was never completed, so it cannot be paid after its deposit was closed. Never throws. */
+    public void cancelPaymentIntent(String paymentIntentId) {
+        try {
+            stripeClient.v1().paymentIntents().cancel(paymentIntentId);
+            log.info("Stripe PaymentIntent cancelled: id={}", paymentIntentId);
+        } catch (Exception e) {
+            log.warn("Could not cancel Stripe PaymentIntent {}: {}", paymentIntentId, e.getMessage());
+        }
+    }
+
+    /** status is paid, pending, in_transit, canceled or failed. failureMessage is set when Stripe says why it failed. */
+    public record ConnectPayoutStatus(String status, String failureMessage) {}
+
+    /** Where a payout to a person's connected Stripe account stands. Read only. */
+    public ConnectPayoutStatus getConnectPayoutStatus(String connectedAccountId, String payoutId) {
+        try {
+            RequestOptions options = RequestOptions.builder().setStripeAccount(connectedAccountId).build();
+            Payout payout = stripeClient.v1().payouts().retrieve(payoutId, options);
+            return new ConnectPayoutStatus(payout.getStatus(), payout.getFailureMessage());
+        } catch (StripeException e) {
+            throw new RuntimeException("Failed to look up the Stripe payout " + payoutId + ": " + e.getMessage(), e);
+        }
+    }
+
     // ─── Payout (garbigo's own bank account — platform-level, NOT per-user) ─
     // Kept for operational use (e.g. sweeping garbigo's own Stripe balance
     // to garbigo's own bank). NOT used for user withdrawals — see the
