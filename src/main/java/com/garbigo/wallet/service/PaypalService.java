@@ -291,11 +291,15 @@ public class PaypalService {
         }
     }
 
+    /** What PayPal says about an order. found is false when PayPal has no such order. approveUrl is where the payer finishes it. */
+    public record OrderInfo(boolean found, String status, String approveUrl) {}
+
     /**
      * Where a PayPal order stands: CREATED or PAYER_ACTION_REQUIRED (the payer has not approved it), APPROVED (approved but
-     * not yet captured), COMPLETED (captured), or VOIDED. Read only, so it is safe to ask at any time.
+     * not yet captured), COMPLETED (captured), or VOIDED. Also returns the link the payer uses to approve it, so an
+     * unfinished payment can be resumed. Read only, so it is safe to ask at any time.
      */
-    public String getOrderStatus(String orderId) {
+    public OrderInfo getOrderInfo(String orderId) {
         String token = getAccessToken();
 
         Request request = new Request.Builder()
@@ -306,10 +310,23 @@ public class PaypalService {
 
         try (Response response = http.newCall(request).execute()) {
             String responseBody = response.body().string();
+            if (response.code() == 404) {
+                return new OrderInfo(false, "", null);
+            }
             if (!response.isSuccessful()) {
                 throw new RuntimeException("PayPal order lookup failed (" + response.code() + "): " + responseBody);
             }
-            return objectMapper.readTree(responseBody).path("status").asString("");
+            JsonNode node = objectMapper.readTree(responseBody);
+            String approveUrl = null;
+            JsonNode links = node.path("links");
+            for (int i = 0; i < links.size(); i++) {
+                String rel = links.get(i).path("rel").asString("");
+                if ("payer-action".equals(rel) || "approve".equals(rel)) {
+                    approveUrl = links.get(i).path("href").asString(null);
+                    break;
+                }
+            }
+            return new OrderInfo(true, node.path("status").asString(""), approveUrl);
         } catch (Exception e) {
             throw new RuntimeException("PayPal order lookup failed: " + e.getMessage(), e);
         }

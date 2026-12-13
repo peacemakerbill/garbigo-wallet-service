@@ -13,8 +13,11 @@ import com.garbigo.wallet.repository.WalletRepository;
 import com.stripe.model.PaymentIntent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -28,16 +31,44 @@ import java.util.concurrent.ConcurrentHashMap;
  * is harmless. An unclear answer leaves the record pending and says why.
  *
  * Each record can be checked once every 20 seconds, so the button cannot be used to hammer a payment service.
+ *
+ * It also reads how old a record is. A payment the person never finished (a PayPal order that was never approved, a card
+ * page that was closed) holds no money, so once the provider's own window to finish it has passed the record is closed
+ * as failed, with a plain reason, instead of staying pending for ever. A record that is still inside that window stays
+ * pending, and the answer says how long is left and how to finish or cancel it. Money is never closed on a guess: the
+ * provider has to say the payment was not approved, and an order the provider reports as approved or completed is
+ * settled, never cancelled.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserReconciliationService {
 
-    /** status is SUCCESS, FAILED or PENDING. changed is true when this check settled the record. */
-    public record Outcome(String status, String message, boolean changed) {}
+    /**
+     * status is SUCCESS, FAILED or PENDING. changed is true when this check settled the record. actionUrl, when set, is where
+     * the person can finish the payment. canCancel is true when the person may close the deposit themselves.
+     */
+    public record Outcome(String status, String message, boolean changed, String actionUrl, boolean canCancel) {
+        public Outcome(String status, String message, boolean changed) {
+            this(status, message, changed, null, false);
+        }
+    }
+
+    /** What a provider check found when it could not settle the record. */
+    private record Waiting(String message, String actionUrl, boolean canCancel) {
+        static Waiting of(String message) {
+            return message == null ? null : new Waiting(message, null, false);
+        }
+    }
 
     private static final long COOLDOWN_MS = 20_000L;
+
+    /** How long PayPal lets a payer approve an order. After this an order nobody approved is closed. */
+    @Value("${reconcile.paypal-approval-window-minutes:180}")
+    private long paypalApprovalWindowMinutes = 180;
+
+    /** PayPal not knowing an order at all is closed after this long, which leaves time for its lookup to catch up. */
+    private static final long PAYPAL_UNKNOWN_ORDER_MINUTES = 30;
 
     private final Map<String, Long> lastChecked = new ConcurrentHashMap<>();
 
@@ -76,17 +107,29 @@ public class UserReconciliationService {
         if (tooSoon("D:" + depositId)) {
             return pending("This was checked a moment ago. Give it a few seconds and try again.");
         }
+        return runDepositCheck(deposit, userId);
+    }
 
+    /** The same check without the ownership test or the cooldown, for the background sweep that settles old pending deposits. */
+    public Outcome sweepDeposit(Deposit deposit) {
+        if (deposit.getStatus() != DepositStatus.PENDING) {
+            return new Outcome(deposit.getStatus().name(), "Already settled.", false);
+        }
+        return runDepositCheck(deposit, deposit.getUserId());
+    }
+
+    private Outcome runDepositCheck(Deposit deposit, String userId) {
+        String depositId = deposit.getId();
         String provider = deposit.getProvider() == null ? "" : deposit.getProvider().toUpperCase();
-        String waiting;
+        Waiting waiting;
         try {
             waiting = switch (provider) {
-                case "MPESA" -> checkMpesaDeposit(deposit);
-                case "STRIPE" -> checkStripeDeposit(deposit, userId);
+                case "MPESA" -> Waiting.of(checkMpesaDeposit(deposit));
+                case "STRIPE" -> Waiting.of(checkStripeDeposit(deposit, userId));
                 case "PAYPAL" -> checkPaypalDeposit(deposit, userId);
-                case "FLUTTERWAVE" -> checkFlutterwaveDeposit(deposit);
-                case "NOWPAYMENTS" -> checkNowPaymentsDeposit(deposit);
-                default -> "Checking " + provider + " deposits is not supported yet. The support team reviews them.";
+                case "FLUTTERWAVE" -> Waiting.of(checkFlutterwaveDeposit(deposit));
+                case "NOWPAYMENTS" -> Waiting.of(checkNowPaymentsDeposit(deposit));
+                default -> Waiting.of("Checking " + provider + " deposits is not supported yet. The support team reviews them.");
             };
         } catch (Exception e) {
             log.warn("Deposit reconcile failed: depositId={} provider={} error={}", depositId, provider, e.getMessage());
@@ -101,7 +144,58 @@ public class UserReconciliationService {
             return new Outcome("FAILED", after.getFailureReason() != null
                     ? after.getFailureReason() : label(provider) + " reports that this payment did not go through.", true);
         }
-        return pending(waiting != null ? waiting : label(provider) + " has not confirmed this payment yet.");
+        if (waiting == null) {
+            return pending(label(provider) + " has not confirmed this payment yet.");
+        }
+        return new Outcome("PENDING", waiting.message(), false, waiting.actionUrl(), waiting.canCancel());
+    }
+
+    /**
+     * Closes a deposit the person started but does not want to finish. It asks the provider first and never cancels money
+     * that was paid: an order the provider reports as approved or completed is settled instead.
+     */
+    public Outcome cancelDeposit(String userId, String depositId) {
+        Deposit deposit = depositRepository.findById(depositId)
+                .orElseThrow(() -> new ResourceNotFoundException("Deposit not found: " + depositId));
+        if (!userId.equals(deposit.getUserId())) {
+            throw new IllegalArgumentException("This deposit does not belong to you.");
+        }
+        if (deposit.getStatus() == DepositStatus.SUCCESS) {
+            return new Outcome("SUCCESS", "This deposit is already completed, so it cannot be cancelled.", false);
+        }
+        if (deposit.getStatus() == DepositStatus.FAILED) {
+            return new Outcome("FAILED", deposit.getFailureReason() != null
+                    ? deposit.getFailureReason() : "This deposit is already closed.", false);
+        }
+
+        String provider = deposit.getProvider() == null ? "" : deposit.getProvider().toUpperCase();
+        try {
+            if ("PAYPAL".equals(provider)) {
+                PaypalService.OrderInfo info = paypalService.getOrderInfo(deposit.getReference());
+                if (info.found() && ("COMPLETED".equals(info.status()) || "APPROVED".equals(info.status()))) {
+                    return runDepositCheck(deposit, userId);
+                }
+                paypalDepositService.markPaypalTransactionFailed(deposit.getReference(), CANCELLED_BY_USER);
+            } else if ("STRIPE".equals(provider)) {
+                Wallet wallet = walletRepository.findByUserId(userId).orElse(null);
+                String customerId = wallet == null ? null : wallet.getStripeCustomerId();
+                PaymentIntent intent = customerId == null ? null
+                        : stripeService.findPaymentIntentByReference(customerId, deposit.getReference());
+                String status = intent == null ? "" : String.valueOf(intent.getStatus());
+                if ("succeeded".equals(status) || "processing".equals(status)) {
+                    return runDepositCheck(deposit, userId);
+                }
+                stripeDepositService.markStripeTransactionFailed(deposit.getReference(), CANCELLED_BY_USER);
+            } else {
+                return pending("This kind of deposit cannot be cancelled here. It settles by itself once "
+                        + label(provider) + " answers.");
+            }
+        } catch (Exception e) {
+            log.warn("Deposit cancel failed: depositId={} provider={} error={}", depositId, provider, e.getMessage());
+            return pending("The payment service could not be reached just now, so nothing was cancelled. Try again in a minute.");
+        }
+        log.info("Deposit cancelled by its owner: depositId={} provider={}", depositId, provider);
+        return new Outcome("FAILED", "Deposit cancelled. Nothing was taken from your " + label(provider) + " account.", true);
     }
 
     private String checkMpesaDeposit(Deposit deposit) {
@@ -145,18 +239,46 @@ public class UserReconciliationService {
         return "Stripe says this payment is still " + String.valueOf(status).replace('_', ' ') + ".";
     }
 
-    private String checkPaypalDeposit(Deposit deposit, String userId) {
-        String status = paypalService.getOrderStatus(deposit.getReference());
+    /**
+     * PayPal reports an order as CREATED or PAYER_ACTION_REQUIRED until the payer approves it. Such an order holds no money,
+     * so what to do depends on how long it has been waiting and whether PayPal still allows it to be approved.
+     */
+    private Waiting checkPaypalDeposit(Deposit deposit, String userId) {
+        PaypalService.OrderInfo info = paypalService.getOrderInfo(deposit.getReference());
+        long age = ageMinutes(deposit);
+
+        if (!info.found()) {
+            if (age >= PAYPAL_UNKNOWN_ORDER_MINUTES) {
+                paypalDepositService.markPaypalTransactionFailed(deposit.getReference(),
+                        "PayPal has no record of this payment, so it was closed. Nothing was taken. Start a new deposit to try again.");
+                return null;
+            }
+            return new Waiting("PayPal does not show this payment yet. Give it a few minutes and check again.", null, true);
+        }
+
+        String status = info.status() == null ? "" : info.status();
         if ("COMPLETED".equals(status) || "APPROVED".equals(status)) {
             // Captures an approved order, or reads an already captured one, and credits the wallet.
             paypalDepositService.confirmPaypalDeposit(deposit.getReference(), userId);
             return null;
         }
         if ("VOIDED".equals(status)) {
-            paypalDepositService.markPaypalTransactionFailed(deposit.getReference(), "PayPal voided this order");
+            paypalDepositService.markPaypalTransactionFailed(deposit.getReference(),
+                    "PayPal cancelled this payment before it was approved. Nothing was taken. Start a new deposit to try again.");
             return null;
         }
-        return "This payment has not been approved on PayPal yet. Approve it there, then check again.";
+
+        // CREATED or PAYER_ACTION_REQUIRED: the payer has not approved it, so no money has moved.
+        if (age >= paypalApprovalWindowMinutes) {
+            paypalDepositService.markPaypalTransactionFailed(deposit.getReference(),
+                    "This PayPal payment was never approved and has now expired. Nothing was taken from your PayPal account. "
+                            + "Start a new deposit to try again.");
+            return null;
+        }
+        long left = Math.max(1, paypalApprovalWindowMinutes - age);
+        return new Waiting("You started this PayPal payment but have not approved it yet, so no money has been taken. "
+                + "Finish it on PayPal within about " + readable(left) + ", or cancel it. If you do nothing it is closed "
+                + "automatically after that.", info.approveUrl(), true);
     }
 
     private String checkFlutterwaveDeposit(Deposit deposit) {
@@ -323,6 +445,20 @@ public class UserReconciliationService {
         }
         lastChecked.put(key, now);
         return false;
+    }
+
+    private static final String CANCELLED_BY_USER = "You cancelled this deposit before paying.";
+
+    private static long ageMinutes(Deposit deposit) {
+        return deposit.getCreatedAt() == null ? 0 : Duration.between(deposit.getCreatedAt(), LocalDateTime.now()).toMinutes();
+    }
+
+    private static String readable(long minutes) {
+        if (minutes < 90) {
+            return minutes + (minutes == 1 ? " minute" : " minutes");
+        }
+        long hours = Math.round(minutes / 60.0);
+        return hours + (hours == 1 ? " hour" : " hours");
     }
 
     private static Outcome pending(String message) {
