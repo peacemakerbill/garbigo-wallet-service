@@ -19,6 +19,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,7 @@ import java.util.regex.Pattern;
  * checks each picture and does the rest in the background:
  * <ul>
  *   <li>The address of a picture contains a short fingerprint of its bytes, for example
- *       {@code garbigo-email/garbigo-mark-1a2b3c4d.png}. The same picture always has the same address, and a changed
+ *       {@code garbigo/shared/email/garbigo-mark-1a2b3c4d.png}. The same picture always has the same address, and a changed
  *       picture gets a new one, so nothing is ever stale and nothing is ever uploaded twice.</li>
  *   <li>If the address already answers, the picture is hosted and nothing is sent. That is the normal case on every
  *       start after the first, and on every other platform or service that shares the account.</li>
@@ -50,7 +51,14 @@ import java.util.regex.Pattern;
 public class EmailPictureHost {
 
     private static final Logger log = LoggerFactory.getLogger(EmailPictureHost.class);
-    private static final String FOLDER = "garbigo-email";
+    /** Everything Garbigo keeps on Cloudinary lives under one folder, with a subfolder for each group of things. */
+    private static final String ROOT = "garbigo";
+    /** The email pictures are the same for every service, so they are stored once, in a shared folder. */
+    private static final String EMAIL_FOLDER = ROOT + "/shared/email";
+    /** The folders created when this service can upload, so the layout is there before anything is stored in it. */
+    private static final List<String> FOLDERS = List.of(ROOT, ROOT + "/shared", EMAIL_FOLDER,
+            ROOT + "/auth", ROOT + "/auth/profile-pictures", ROOT + "/auth/cover-photos",
+            ROOT + "/collection", ROOT + "/wallet", ROOT + "/messenger", ROOT + "/c2b", ROOT + "/ai");
     private static final Pattern CLOUD = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final int QUICK_RETRIES = 5;
 
@@ -77,7 +85,7 @@ public class EmailPictureHost {
         }
 
         String publicId() {
-            return FOLDER + "/" + name + "-" + fingerprint;
+            return EMAIL_FOLDER + "/" + name + "-" + fingerprint;
         }
     }
 
@@ -111,6 +119,9 @@ public class EmailPictureHost {
 
     /** Runs until every picture is hosted, looking again after a minute at first and later every ten minutes. */
     void run() {
+        if (canUpload()) {
+            ensureFolders();
+        }
         List<Picture> pictures = discover();
         if (pictures.isEmpty()) {
             return;
@@ -170,17 +181,67 @@ public class EmailPictureHost {
         return http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
     }
 
-    /** Signed upload. overwrite=false hands back the existing picture when another service got there first. */
+    /**
+     * Creates the Garbigo folders on Cloudinary, so the layout is there before anything is stored in it. Safe to repeat.
+     * Returns how many folders Cloudinary confirmed.
+     */
+    int ensureFolders() {
+        int done = 0;
+        String login = Base64.getEncoder().encodeToString((key + ":" + secret).getBytes(StandardCharsets.UTF_8));
+        for (String folder : FOLDERS) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder(URI.create(API + "/" + cloud + "/folders/" + folder))
+                        .header("Authorization", "Basic " + login)
+                        .POST(HttpRequest.BodyPublishers.noBody())
+                        .timeout(Duration.ofSeconds(15)).build();
+                int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+                if (status >= 200 && status < 300) {
+                    done++;
+                }
+            } catch (IOException e) {
+                log.warn("EMAIL: could not reach Cloudinary to create its folders: {}", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                return done;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return done;
+            }
+        }
+        return done;
+    }
+
+    /**
+     * Signed upload into the shared email folder. overwrite=false hands back the existing picture when another service got
+     * there first. Accounts in the newer dynamic folder mode show the folder through asset_folder, so it is sent too, and
+     * an account that refuses that parameter gets the same upload without it (the folder is still in the picture's id).
+     */
     private boolean upload(Picture p) throws IOException, InterruptedException {
+        HttpResponse<String> response = send(p, true);
+        if (response.statusCode() == 400) {
+            response = send(p, false);
+        }
+        if (response.statusCode() == 200) {
+            log.info("EMAIL: uploaded the picture {} to Cloudinary", p.name());
+            return true;
+        }
+        Matcher message = Pattern.compile("\"message\"\\s*:\\s*\"([^\"]*)\"").matcher(response.body());
+        log.warn("EMAIL: Cloudinary refused the picture {} (HTTP {}): {}", p.name(), response.statusCode(), message.find() ? message.group(1) : "no message");
+        return false;
+    }
+
+    private HttpResponse<String> send(Picture p, boolean withAssetFolder) throws IOException, InterruptedException {
         String stamp = String.valueOf(System.currentTimeMillis() / 1000);
-        String toSign = "overwrite=false&public_id=" + p.publicId() + "&timestamp=" + stamp + "&unique_filename=false";
-        String signature = sha1(toSign + secret);
+        // Cloudinary signs every field except the file, the key and the signature itself, sorted by name.
+        String toSign = (withAssetFolder ? "asset_folder=" + EMAIL_FOLDER + "&" : "")
+                + "overwrite=false&public_id=" + p.publicId() + "&timestamp=" + stamp + "&unique_filename=false";
         String boundary = "----garbigo" + UUID.randomUUID().toString().replace("-", "");
         java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream();
         field(body, boundary, "api_key", key);
         field(body, boundary, "timestamp", stamp);
-        field(body, boundary, "signature", signature);
+        field(body, boundary, "signature", sha1(toSign + secret));
         field(body, boundary, "public_id", p.publicId());
+        if (withAssetFolder) {
+            field(body, boundary, "asset_folder", EMAIL_FOLDER);
+        }
         field(body, boundary, "overwrite", "false");
         field(body, boundary, "unique_filename", "false");
         body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + p.name() + "." + p.extension()
@@ -191,14 +252,7 @@ public class EmailPictureHost {
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
                 .timeout(Duration.ofSeconds(30)).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() == 200) {
-            log.info("EMAIL: uploaded the picture {} to Cloudinary", p.name());
-            return true;
-        }
-        Matcher message = Pattern.compile("\"message\"\\s*:\\s*\"([^\"]*)\"").matcher(response.body());
-        log.warn("EMAIL: Cloudinary refused the picture {} (HTTP {}): {}", p.name(), response.statusCode(), message.find() ? message.group(1) : "no message");
-        return false;
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static void field(java.io.ByteArrayOutputStream out, String boundary, String name, String value) throws IOException {
