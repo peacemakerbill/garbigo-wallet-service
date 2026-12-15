@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * Hosts the email pictures on Cloudinary by itself, so emails can link them instead of carrying them.
  *
  * <p>Gmail shows an attachment chip under the subject for any picture that travels inside an email, even an inline one.
- * Linking the pictures avoids that. When the service starts, and Cloudinary is set (CLOUDINARY_CLOUD_NAME), this class
+ * Linking the pictures avoids that. When the service starts, and Cloudinary is set (cloudinary.cloud-name, which application.yml fills from CLOUDINARY_CLOUD_NAME), this class
  * checks each picture and does the rest in the background:
  * <ul>
  *   <li>The address of a picture contains a short fingerprint of its bytes, for example
@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  *       picture gets a new one, so nothing is ever stale and nothing is ever uploaded twice.</li>
  *   <li>If the address already answers, the picture is hosted and nothing is sent. That is the normal case on every
  *       start after the first, and on every other platform or service that shares the account.</li>
- *   <li>If it does not answer and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET are set, the picture is uploaded. Uploading
+ *   <li>If it does not answer and cloudinary.api-key and cloudinary.api-secret are set, the picture is uploaded. Uploading
  *       does not overwrite, so two services starting at the same moment cannot create a duplicate.</li>
  *   <li>A service that only has the cloud name links the pictures as soon as another service has uploaded them.</li>
  * </ul>
@@ -81,9 +81,9 @@ public class EmailPictureHost {
         }
     }
 
-    public EmailPictureHost(@Value("${CLOUDINARY_CLOUD_NAME:}") String cloud,
-                            @Value("${CLOUDINARY_API_KEY:}") String key,
-                            @Value("${CLOUDINARY_API_SECRET:}") String secret) {
+    public EmailPictureHost(@Value("${cloudinary.cloud-name:}") String cloud,
+                            @Value("${cloudinary.api-key:}") String key,
+                            @Value("${cloudinary.api-secret:}") String secret) {
         this.cloud = cloud == null ? "" : cloud.strip();
         this.key = key == null ? "" : key.strip();
         this.secret = secret == null ? "" : secret.strip();

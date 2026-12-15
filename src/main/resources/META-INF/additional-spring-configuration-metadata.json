@@ -610,6 +610,51 @@
 			"type": "java.lang.String",
 			"description": "Which deployment this is: development, sandbox, staging or production. Test-only tools, such as saving a Stripe test card in one tap, are switched off in production. When empty, the M-Pesa environment decides (sandbox means a test deployment, anything else means production). Set with APP_ENV.",
 			"defaultValue": ""
+		},
+		{
+			"name": "app.url",
+			"type": "java.lang.String",
+			"defaultValue": "http://localhost:3000",
+			"description": "Public address of the web app, used for the links in emails sent by wallet-service."
+		},
+		{
+			"name": "app.support-email",
+			"type": "java.lang.String",
+			"defaultValue": "support@garbigo.com",
+			"description": "Support address shown in the footer of the emails this service sends."
+		},
+		{
+			"name": "wallet.staff-cleanup.enabled",
+			"type": "java.lang.Boolean",
+			"defaultValue": true,
+			"description": "Whether wallet-service removes wallets that belong to staff accounts (ADMIN and FINANCE)."
+		},
+		{
+			"name": "wallet.staff-cleanup.initial-delay-ms",
+			"type": "java.lang.Long",
+			"defaultValue": 45000,
+			"description": "Milliseconds after start before the first staff wallet cleanup."
+		},
+		{
+			"name": "wallet.staff-cleanup.interval-ms",
+			"type": "java.lang.Long",
+			"defaultValue": 600000,
+			"description": "Milliseconds between staff wallet cleanups."
+		},
+		{
+			"name": "cloudinary.cloud-name",
+			"type": "java.lang.String",
+			"description": "Cloudinary cloud name. When set, the email pictures are hosted on Cloudinary automatically and linked from emails instead of being embedded, which keeps Gmail from showing them as attachments. Set with CLOUDINARY_CLOUD_NAME."
+		},
+		{
+			"name": "cloudinary.api-key",
+			"type": "java.lang.String",
+			"description": "Cloudinary API key. Only needed on the service that uploads the email pictures, the others find them once they are there. Set with CLOUDINARY_API_KEY."
+		},
+		{
+			"name": "cloudinary.api-secret",
+			"type": "java.lang.String",
+			"description": "Cloudinary API secret, used to sign the upload of the email pictures. Keep it out of source control. Set with CLOUDINARY_API_SECRET."
 		}
 	],
 	"hints": [
