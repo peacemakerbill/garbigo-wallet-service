@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -72,6 +73,9 @@ public class EmailPictureHost {
     private final String cloud;
     private final String key;
     private final String secret;
+    /** What this service found already there and what it uploaded itself, for the summary in the log. */
+    private final AtomicInteger already = new AtomicInteger();
+    private final AtomicInteger uploaded = new AtomicInteger();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
 
     record Picture(String name, String extension, byte[] bytes, String fingerprint) {
@@ -131,8 +135,10 @@ public class EmailPictureHost {
         while (true) {
             int missing = check(pictures);
             if (first || missing == 0) {
-                log.info("EMAIL: {} of {} pictures are linked from Cloudinary{}", pictures.size() - missing, pictures.size(),
-                        missing == 0 ? "" : ", the rest are embedded until they are uploaded" + (canUpload() ? "" : " (set CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET on one service to upload them)"));
+                log.info("EMAIL: {} pictures checked: {} already on Cloudinary, {} uploaded now, {} waiting{}", pictures.size(), already.get(),
+                        uploaded.get(), missing, missing == 0 ? ", every picture is linked from Cloudinary"
+                                : canUpload() ? ", they stay embedded in emails until they are uploaded"
+                                : ", they stay embedded in emails until a service with CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET uploads them");
                 first = false;
             }
             if (missing == 0) {
@@ -156,7 +162,13 @@ public class EmailPictureHost {
             }
             String url = CDN + "/" + cloud + "/image/upload/" + p.publicId() + "." + p.extension();
             try {
-                if (exists(url) || (canUpload() && upload(p))) {
+                if (exists(url)) {
+                    already.incrementAndGet();
+                    HOSTED.put(p.name(), url);
+                    continue;
+                }
+                if (canUpload() && upload(p)) {
+                    uploaded.incrementAndGet();
                     HOSTED.put(p.name(), url);
                     continue;
                 }
